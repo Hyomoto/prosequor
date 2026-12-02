@@ -118,7 +118,7 @@
         "minSkillLevel": 1,
         "descriptionLang": "unlockdesc-husbandry-calm-hives",
         "descriptionParams": [
-          { "sum": [ "0.value" ], "format": "fractionPercent" }
+          { "sum": [ "0.value" ], "format": "fractionPercent", "invert": true }
         ],
         "tiers": [
           {

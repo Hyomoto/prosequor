@@ -1,7 +1,10 @@
 ﻿# Prosequor test runner: version header, live X/Y progress, short failure cards.
 # Full stacks and build warnings go to tests.log. Console keeps the short form.
 [CmdletBinding()]
-param()
+param(
+    [ValidateSet('static', 'full')]
+    [string]$Suite = 'full'
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Continue'
@@ -24,6 +27,7 @@ $script:LastClassKey = ''
 $script:LastClassDone = 0
 $script:LastClassTotal = 0
 $script:AnyFailed = $false
+$script:ServerBaselineAbort = $false
 
 # ---------------------------------------------------------------------------
 # Output
@@ -43,6 +47,135 @@ function Write-LogOnly {
 function Write-ConsoleOnly {
     param([string]$Text)
     Write-Host $Text
+}
+
+# ---------------------------------------------------------------------------
+# Server log baseline (scenarios after-action filter for tests.log)
+# ---------------------------------------------------------------------------
+
+function New-ServerLogFilter {
+    return @{
+        Mode       = 'idle' # idle | learning | locked
+        Templates  = @{}
+        Suppressed = 0
+        Kept       = 0
+        Learned    = 0
+    }
+}
+
+function Test-IsServerLogLine {
+    param([string]$Line)
+    return [bool]($Line -match '^\d{2}\.\d{2}\.\d{4}\s+\d{2}:\d{2}:\d{2}\s+\[Server\s+')
+}
+
+function Test-IsServerErrorOrFatal {
+    param([string]$Line)
+    return [bool]($Line -match '\[Server\s+(Error|Fatal)\]')
+}
+
+function Get-ServerLogTemplate {
+    param([string]$Line)
+
+    $t = "$Line"
+    $t = $t -replace '^\d{2}\.\d{2}\.\d{4}\s+\d{2}:\d{2}:\d{2}\s+', ''
+    $t = $t -replace '(?i)[A-Za-z]:\\Users\\[^\\\s]+\\AppData\\Local\\Temp\\atlas\\[^\s]+', '{atlas}'
+    $t = $t -replace '(?i)[A-Za-z]:\\[^\\\s]+\\Temp\\atlas\\[^\s]+', '{atlas}'
+    $t = $t -replace '(?i)/tmp/atlas/[^\s]+', '{atlas}'
+    $t = $t -replace '\b\d{1,3}(?:\.\d{1,3}){3}:\d+\b', '{ip}'
+    $t = $t -replace '\b\d{1,3}(?:\.\d{1,3}){3}\b', '{ip}'
+    $t = $t -replace '\bClient\s+\d+\b', 'Client {id}'
+    $t = $t -replace '\b\d+\.\d+\s+\d+\s+\d+\.\d+\b', '{pos}'
+    $t = $t -replace '@\d+,\s*\d+,\s*\d+', '@{pos}'
+    $t = $t -replace '(Using world seed:)\s*\d+', '$1 {seed}'
+    $t = $t -replace '(World size =)\s*[\d\s]+', '$1 {size}'
+    $t = $t -replace '\b\d+ms\b', '{ms}'
+    $t = $t -replace '\buid\s+atlas-[A-Za-z0-9_-]+\b', 'uid atlas-{name}'
+    $t = $t -replace '\bName:\s*[A-Za-z0-9_-]+\b', 'Name: {name}'
+    $t = $t -replace 'Placing\s+[A-Za-z0-9_-]+\s+at', 'Placing {name} at'
+    $t = $t -replace '\[Server Event\]\s+[A-Za-z0-9_-]+\s+\{ip\} joins\.', '[Server Event] {name} {ip} joins.'
+    $t = $t -replace 'Player\s+[A-Za-z0-9_-]+\s+got removed', 'Player {name} got removed'
+    $t = $t -replace 'Despawn player entity\s+[A-Za-z0-9_-]+', 'Despawn player entity {name}'
+    $t = $t -replace 'Found\s+\d+\s+base assets', 'Found {n} base assets'
+    $t = $t -replace 'view distance to:\s*\d+', 'view distance to: {n}'
+    $t = $t -replace 'assigning client id\s+\d+', 'assigning client id {id}'
+    return $t.Trim()
+}
+
+function Lock-ServerLogBaseline {
+    param([hashtable]$Filter)
+
+    if ($null -eq $Filter) { return }
+    if ($Filter.Mode -eq 'locked') { return }
+
+    $Filter.Mode = 'locked'
+    $n = [int]$Filter.Templates.Count
+    $msg = "server baseline locked: $n templates (wallpaper omitted from log)"
+    Write-LogOnly $msg
+    Write-ConsoleOnly $msg
+}
+
+function Write-ServerLogTally {
+    param([hashtable]$Filter)
+
+    if ($null -eq $Filter) { return }
+    if ($Filter.Mode -eq 'idle' -and [int]$Filter.Learned -eq 0) { return }
+
+    $msg = ('server log: suppressed {0} baseline lines; kept {1} unexpected' -f `
+        [int]$Filter.Suppressed, [int]$Filter.Kept)
+    Write-Both $msg
+}
+
+# Returns $true when the raw server line should be written to tests.log.
+function Submit-ServerLogLine {
+    param(
+        [string]$Line,
+        [hashtable]$Filter
+    )
+
+    if ($null -eq $Filter) { return $true }
+
+    if ($Filter.Mode -eq 'idle') {
+        $Filter.Mode = 'learning'
+    }
+
+    if (Test-IsServerErrorOrFatal -Line $Line) {
+        if ($Filter.Mode -eq 'learning') {
+            $script:ServerBaselineAbort = $true
+            Write-Both 'server baseline abort: Error/Fatal during first host boot'
+            Write-Both $Line
+            Stop-TestProcessTree -Process $script:CurrentProcess
+            return $false
+        }
+
+        # After lock: Errors/Fatals are unexpected unless they were boot wallpaper.
+        $template = Get-ServerLogTemplate -Line $Line
+        if ($Filter.Templates.ContainsKey($template)) {
+            $Filter.Suppressed = [int]$Filter.Suppressed + 1
+            return $false
+        }
+        $Filter.Kept = [int]$Filter.Kept + 1
+        return $true
+    }
+
+    $template = Get-ServerLogTemplate -Line $Line
+
+    if ($Filter.Mode -eq 'learning') {
+        if (-not $Filter.Templates.ContainsKey($template)) {
+            $Filter.Templates[$template] = $true
+            $Filter.Learned = [int]$Filter.Learned + 1
+        }
+        # Wallpaper omitted from the after-action log while learning.
+        $Filter.Suppressed = [int]$Filter.Suppressed + 1
+        return $false
+    }
+
+    # locked
+    if ($Filter.Templates.ContainsKey($template)) {
+        $Filter.Suppressed = [int]$Filter.Suppressed + 1
+        return $false
+    }
+    $Filter.Kept = [int]$Filter.Kept + 1
+    return $true
 }
 
 # ---------------------------------------------------------------------------
@@ -407,14 +540,29 @@ function Handle-TestOutputLine {
     param([string]$Line)
 
     $s = "$Line"
-    Write-LogOnly $s
-    if ($script:Interrupted) { return }
+    if ($script:Interrupted -or $script:ServerBaselineAbort) { return }
 
     $st = $script:PhaseState
-    if ($null -eq $st) { return }
+    if ($null -eq $st) {
+        Write-LogOnly $s
+        return
+    }
 
     $isResultLine = $s -match '^\s+(Passed|Failed|Skipped)\s+'
     $isSummaryLine = ($s -match '^Test Run ') -or ($s -match '^Total tests:')
+
+    # First scenario result ends baseline learning for the first host boot.
+    if ($isResultLine -and $null -ne $st.ServerFilter -and $st.ServerFilter.Mode -eq 'learning') {
+        Lock-ServerLogBaseline -Filter $st.ServerFilter
+    }
+
+    if ((Test-IsServerLogLine -Line $s) -and ($null -ne $st.ServerFilter)) {
+        $write = Submit-ServerLogLine -Line $s -Filter $st.ServerFilter
+        if ($write) { Write-LogOnly $s }
+        if ($script:ServerBaselineAbort) { return }
+    } else {
+        Write-LogOnly $s
+    }
 
     if (($null -ne $st.FailState) -and ($isResultLine -or $isSummaryLine)) {
         $fs = $st.FailState
@@ -553,6 +701,12 @@ function Invoke-TestPhase {
         Write-Both ('{0,-11} {1} classes' -f $Name, $classTotals.Count)
     }
 
+    $serverFilter = $null
+    if ($Name -eq 'scenarios') {
+        $script:ServerBaselineAbort = $false
+        $serverFilter = New-ServerLogFilter
+    }
+
     $script:PhaseState = @{
         PhaseFailed       = 0
         ElapsedSeconds    = 0.0
@@ -566,14 +720,18 @@ function Invoke-TestPhase {
         RunSuccessful     = $false
         RunFailed         = $false
         ReportedTotal     = 0
+        ServerFilter      = $serverFilter
     }
 
     $dotnetArgs = 'test "{0}" --no-build --nologo -v normal' -f $Project
+    if ($Name -eq 'scenarios' -and $env:PROSEQUOR_TEST_FILTER) {
+        $dotnetArgs = '{0} --filter "{1}"' -f $dotnetArgs, $env:PROSEQUOR_TEST_FILTER
+    }
     $onLine = { param($line) Handle-TestOutputLine -Line $line }
     $code = Invoke-DotNetStreaming -ArgumentString $dotnetArgs -OnLine $onLine
 
     $state = $script:PhaseState
-    if ($null -ne $state.FailState) {
+    if ($null -ne $state -and $null -ne $state.FailState) {
         $fs = $state.FailState
         $state.FailState = $null
         Write-FailureCard `
@@ -586,20 +744,37 @@ function Invoke-TestPhase {
             -ClassDone $classDone
     }
 
+    if ($null -ne $serverFilter) {
+        # If the phase died before any result, still close learning cleanly for the tally.
+        if ($serverFilter.Mode -eq 'learning') {
+            Lock-ServerLogBaseline -Filter $serverFilter
+        }
+        Write-ServerLogTally -Filter $serverFilter
+    }
+
+    if ($script:ServerBaselineAbort) {
+        $script:PhaseState = $null
+        $script:AnyFailed = $true
+        Write-Both 'Tests FAILED. Server baseline abort (dirty first host boot).'
+        return 1
+    }
+
     # Prefer the runner summary over Start-Process ExitCode (unreliable on PS 5.1).
-    if ($state.ReportedTotal -gt $script:PhaseTotal) {
+    if ($null -ne $state -and $state.ReportedTotal -gt $script:PhaseTotal) {
         $script:PhaseTotal = $state.ReportedTotal
     }
     $phaseOk = $false
-    if ($state.RunSuccessful -and $state.PhaseFailed -eq 0) {
+    if ($null -ne $state -and $state.RunSuccessful -and $state.PhaseFailed -eq 0) {
         $phaseOk = $true
-    } elseif ($state.PhaseFailed -eq 0 -and $script:PhaseDone -gt 0 -and -not $state.RunFailed -and $code -eq 0) {
+    } elseif ($null -ne $state -and $state.PhaseFailed -eq 0 -and $script:PhaseDone -gt 0 -and -not $state.RunFailed -and $code -eq 0) {
         $phaseOk = $true
     }
 
-    if (-not $PrintEachPass -and -not $script:Interrupted) {
+    if (-not $PrintEachPass -and -not $script:Interrupted -and -not $script:ServerBaselineAbort) {
         $statusWord = if ($phaseOk) { 'passed' } else { 'failed' }
-        $elapsed = [TimeSpan]::FromSeconds($state.ElapsedSeconds)
+        $elapsedSeconds = 0.0
+        if ($null -ne $state) { $elapsedSeconds = [double]$state.ElapsedSeconds }
+        $elapsed = [TimeSpan]::FromSeconds($elapsedSeconds)
         Write-Both ('{0,-11} {1}/{2}   {3}    {4}' -f `
             $Name,
             $script:PhaseDone,
@@ -620,11 +795,47 @@ function Invoke-TestPhase {
 # Lane: live Debug build
 # ---------------------------------------------------------------------------
 
+function Move-PreviousTestLog {
+    param([string]$Version)
+
+    if (-not (Test-Path -LiteralPath $LogPath)) { return }
+    $existing = Get-Item -LiteralPath $LogPath
+    if ($existing.Length -le 0) { return }
+
+    $ver = if ([string]::IsNullOrWhiteSpace($Version)) { 'unknown' } else { $Version.Trim() }
+    $archiveDir = Join-Path $RepoRoot (Join-Path 'logs' $ver)
+    New-Item -ItemType Directory -Force -Path $archiveDir | Out-Null
+
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $destName = "tests-$stamp.log"
+    $dest = Join-Path $archiveDir $destName
+    # Avoid clobbering if two runs share the same second.
+    $n = 1
+    while (Test-Path -LiteralPath $dest) {
+        $destName = "tests-$stamp-$n.log"
+        $dest = Join-Path $archiveDir $destName
+        $n++
+    }
+
+    Move-Item -LiteralPath $LogPath -Destination $dest -Force
+    Write-ConsoleOnly ("Archived previous log -> logs\{0}\{1}" -f $ver, $destName)
+}
+
 function Invoke-LiveLane {
+    param(
+        [ValidateSet('static', 'full')]
+        [string]$Suite = 'full'
+    )
+
+    $modinfoEarly = Get-Content -LiteralPath $ModInfoPath -Raw | ConvertFrom-Json
+    Move-PreviousTestLog -Version ([string]$modinfoEarly.version)
+
     Set-Content -LiteralPath $LogPath -Value '' -Encoding UTF8
 
-    Write-Both 'Building prosequor.slnx...'
-    $buildLines = & dotnet build $Solution -nologo -v minimal 2>&1
+    $buildTarget = if ($Suite -eq 'static') { $PureProject } else { $Solution }
+    $buildLabel = if ($Suite -eq 'static') { 'Prosequor.Pure.Tests' } else { 'prosequor.slnx' }
+    Write-Both ("Building {0} ({1})..." -f $buildLabel, $Suite)
+    $buildLines = & dotnet build $buildTarget -nologo -v minimal 2>&1
     $buildCode = $LASTEXITCODE
     $warnCount = 0
     foreach ($line in $buildLines) {
@@ -647,7 +858,7 @@ function Invoke-LiveLane {
     }
     Write-Both ''
 
-    $modinfo = Get-Content -LiteralPath $ModInfoPath -Raw | ConvertFrom-Json
+    $modinfo = $modinfoEarly
     $version = [string]$modinfo.version
     $game = [string]$modinfo.dependencies.game
     $dllStamp = if (Test-Path -LiteralPath $DllPath) {
@@ -656,11 +867,16 @@ function Invoke-LiveLane {
         'missing'
     }
 
-    Write-Both ("prosequor {0}    game {1}    Debug" -f $version, $game)
+    Write-Both ("prosequor {0}    game {1}    Debug    suite {2}" -f $version, $game, $Suite)
     Write-Both ("dll  {0}    {1}" -f ($DllPath.Substring($RepoRoot.Length).TrimStart('\', '/')), $dllStamp)
     Write-Both ''
 
-    $traitMap = Get-TraitMap -TestRoot (Join-Path $RepoRoot 'tests')
+    $traitRoot = if ($Suite -eq 'static') {
+        Join-Path $RepoRoot 'tests\Prosequor.Pure.Tests'
+    } else {
+        Join-Path $RepoRoot 'tests'
+    }
+    $traitMap = Get-TraitMap -TestRoot $traitRoot
 
     $pureCode = 0
     $scenarioCode = 0
@@ -670,7 +886,7 @@ function Invoke-LiveLane {
         Write-Both ''
     }
 
-    if (-not $script:Interrupted) {
+    if ($Suite -eq 'full' -and -not $script:Interrupted) {
         $scenarioCode = Invoke-TestPhase -Name 'scenarios' -Project $ScenarioProject -TraitMap $traitMap -PrintEachPass:$true
         Write-Both ''
     }
@@ -695,7 +911,7 @@ function Invoke-LiveLane {
 
 $exitCode = 1
 try {
-    $exitCode = Invoke-LiveLane
+    $exitCode = Invoke-LiveLane -Suite $Suite
 } catch {
     Write-Both ("runner error: {0}" -f $_.Exception.Message)
     Write-LogOnly ($_ | Out-String)

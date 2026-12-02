@@ -782,7 +782,12 @@ public static class SkillTreeCompiler
             }
             else if (format is "fractionPercent" or "percent")
             {
-                args.Add(new FormattedDescriptionArg { Value = total, Format = format });
+                args.Add(new FormattedDescriptionArg
+                {
+                    Value = total,
+                    Format = format,
+                    Invert = SkillDescriptionResolver.ReadInvert(expression)
+                });
             }
             else
             {
@@ -841,7 +846,12 @@ public static class SkillTreeCompiler
             return false;
         }
 
-        arg = new FormattedDescriptionArg { Value = knot, Format = "fractionPercent" };
+        arg = new FormattedDescriptionArg
+        {
+            Value = knot,
+            Format = "fractionPercent",
+            Invert = SkillDescriptionResolver.ReadInvert(expression)
+        };
         return true;
     }
 

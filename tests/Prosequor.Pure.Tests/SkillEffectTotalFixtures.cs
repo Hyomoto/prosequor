@@ -17,6 +17,7 @@ public static class SkillEffectTotalFixtures
         VerifyRejectsOutOfRange();
         VerifyMissingProgressOmitsBracket();
         VerifyNegativePercentPrintsMagnitude();
+        VerifyInvertColor();
     }
 
     static void VerifyAcceptsNumberSpecAndEvaluates()
@@ -131,6 +132,105 @@ public static class SkillEffectTotalFixtures
                 reduced,
                 third,
                 boosted));
+        }
+    }
+
+    static void VerifyInvertColor()
+    {
+        FormattedDescriptionArg reduction = new()
+        {
+            Value = -0.15m,
+            Format = "fractionPercent",
+        };
+        FormattedDescriptionArg invertedReduction = new()
+        {
+            Value = -0.15m,
+            Format = "fractionPercent",
+            Invert = true,
+        };
+        FormattedDescriptionArg invertedIncrease = new()
+        {
+            Value = 0.7m,
+            Format = "fractionPercent",
+            Invert = true,
+        };
+        if (SkillDescriptionRender.FormatPercentPlain(invertedReduction) != "15%"
+            || SkillDescriptionRender.PercentLangKey(reduction) != "format-percent-negative"
+            || SkillDescriptionRender.PercentLangKey(invertedReduction) != "format-percent"
+            || SkillDescriptionRender.PercentLangKey(invertedIncrease) != "format-percent-negative")
+        {
+            Assert.Fail("[prosequor] invert must swap percent colors without changing the magnitude.");
+        }
+
+        SkillTreeNodeJson node = new()
+        {
+            id = "woodland-spirit",
+            requires = [],
+            descriptionParams =
+            [
+                new JObject
+                {
+                    ["sum"] = new JArray("0.value"),
+                    ["format"] = "fractionPercent",
+                    ["invert"] = true
+                }
+            ],
+            tiers =
+            [
+                new SkillTreeTierJson
+                {
+                    effects =
+                    [
+                        new AbilityEffectJson
+                        {
+                            hook = "prosequor:block-interaction",
+                            verb = "prosequor:interaction-speed",
+                            action = "prosequor:number",
+                            @params = new JObject { ["op"] = "scale", ["value"] = -0.15 }
+                        }
+                    ]
+                }
+            ]
+        };
+        SkillTreeCompiler.CompileResult compiled = Compile(node);
+        if (!compiled.Success
+            || compiled.Tree?.ById["woodland-spirit"].TierAt(1).DescriptionArgs[0]
+                is not FormattedDescriptionArg { Value: -0.15m, Format: "fractionPercent", Invert: true })
+        {
+            Assert.Fail(
+                "[prosequor] description invert must bake onto the tier arg. "
+                + string.Join(" | ", compiled.Errors));
+        }
+
+        AbilityEffectJson[] root =
+        [
+            new()
+            {
+                hook = "prosequor:player-interaction",
+                verb = "prosequor:animal-sense-range",
+                action = "prosequor:number",
+                @params = new JObject { ["op"] = "scale", ["perSkillLevel"] = -0.005 }
+            }
+        ];
+        SkillDef skill = new()
+        {
+            Id = "hunting",
+            RootEffectSnapshots = SkillDescriptionResolver.SnapshotEffects(root),
+            DescriptionParamSpecs =
+            [
+                new JObject
+                {
+                    ["sum"] = new JArray("0.perSkillLevel"),
+                    ["format"] = "fractionPercent",
+                    ["invert"] = true
+                }
+            ]
+        };
+        IReadOnlyList<object> args = SkillDescriptionResolver.Resolve(skill, progress: null);
+        if (args.Count != 1
+            || args[0] is not FormattedDescriptionArg { Value: -0.005m, Format: "fractionPercent", Invert: true })
+        {
+            Assert.Fail("[prosequor] Skill-list description invert must follow the spec.");
         }
     }
 

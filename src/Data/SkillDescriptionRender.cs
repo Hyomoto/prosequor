@@ -54,11 +54,18 @@ public static class SkillDescriptionRender
     {
         decimal value = PercentPoints(arg);
         string number = DisplayMagnitude(value).ToString("0.##", CultureInfo.CurrentCulture);
-        string key = value < 0m ? "format-percent-negative" : "format-percent";
-        return LangKey(key, EscapeVtml(number));
+        return LangKey(PercentLangKey(arg), EscapeVtml(number));
     }
 
-    /// <summary>Percent points before sign. Negative values drop the minus and use the red wrap.</summary>
+    /// <summary>Lang key for the colored percent wrap. Magnitude is formatted separately.</summary>
+    internal static string PercentLangKey(FormattedDescriptionArg arg)
+    {
+        decimal value = PercentPoints(arg);
+        bool penalty = arg.Invert ? value > 0m : value < 0m;
+        return penalty ? "format-percent-negative" : "format-percent";
+    }
+
+    /// <summary>Percent points before sign. The printed number is the magnitude.</summary>
     static decimal PercentPoints(FormattedDescriptionArg arg) =>
         arg.Format == "fractionPercent" ? arg.Value * 100m : arg.Value;
 

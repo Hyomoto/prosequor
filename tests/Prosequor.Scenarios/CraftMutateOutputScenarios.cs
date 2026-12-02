@@ -305,6 +305,185 @@ public class CraftMutateOutputScenarios : AtlasScenarioBase
         Assert.Equal(1f, CraftAttributeMods.GetFactor(preview, "durability"));
     }
 
+    /// <summary>
+    /// Stonelayer tier 3 turns the vanilla 2 claystone ashlar into 4.
+    /// The bonus has to survive the same inventory clicks that were reported to
+    /// collapse the stack back to the recipe count: grid rematch, cursor pickup,
+    /// split, slot move, and merge.
+    /// </summary>
+    [AtlasScenario]
+    [Trait("Layer", "Action")]
+    [Trait("Kind", "CraftMutateOutput")]
+    public async Task ClaystoneAshlar_Should_KeepStonelayerQuantity_AfterStackInteraction()
+    {
+        ITestPlayer joined = await World.JoinPlayer("CraftQtyAshlar");
+        IPlayer player = joined.Player;
+        IPlayerProgress progress = RequireProgress(player);
+        GrantStoneLayerMax(progress);
+
+        InventoryCraftingGrid craft = SetupClaystoneAshlar(player);
+        ItemStack preview = craft[craft.Count - 1].Itemstack!;
+        Assert.True(
+            CraftMutateOutputStation.TryGetRecipeBase(preview, out int recipeBase),
+            "Expected stonelayer to stamp the vanilla ashlar count.");
+        Assert.Equal(2, recipeBase);
+        float qty = CraftMutateOutputStation.ResolveQuantity(player, preview, recipeBase);
+        int bonus = CraftMutateOutputStation.FloorQuantity(qty);
+        Assert.True(
+            bonus > recipeBase,
+            $"Expected stonelayer to raise ashlar above {recipeBase}, qty={qty}, preview={preview.StackSize}.");
+        Assert.Equal(bonus, preview.StackSize);
+
+        craft.OnItemSlotModified(craft[0]);
+        ItemStack? rematch = craft[craft.Count - 1].Itemstack;
+        Assert.NotNull(rematch);
+        Assert.Equal(bonus, rematch!.StackSize);
+        Assert.True(CraftMutateOutputStation.TryGetRecipeBase(rematch, out int rematchBase));
+        Assert.Equal(recipeBase, rematchBase);
+
+        IInventory mouse = RequireMouse(player);
+        ItemSlot cursor = RequireSlot(mouse, 0);
+        Assert.True(cursor.Empty, "Expected an empty mouse cursor before the craft take.");
+
+        ItemSlot output = craft[craft.Count - 1];
+        ItemStackMoveOperation take = MoveOp(player, EnumMouseButton.Left, output.StackSize);
+        int moved = output.TryPutInto(cursor, ref take);
+        Assert.Equal(bonus, moved);
+        AssertAshlarCount(cursor, bonus, "cursor after take");
+
+        ClearHotbar(player, 3);
+        IInventory hotbar = player.InventoryManager.GetHotbarInventory();
+        ItemSlot held = RequireSlot(hotbar, 0);
+        ItemStackMoveOperation park = MoveOp(player, EnumMouseButton.Left, cursor.StackSize);
+        int parked = cursor.TryPutInto(held, ref park);
+        Assert.Equal(bonus, parked);
+        Assert.True(cursor.Empty);
+        AssertAshlarCount(held, bonus, "hotbar after parking");
+
+        ItemStackMoveOperation pickup = MoveOp(player, EnumMouseButton.Left, held.StackSize);
+        int up = held.TryPutInto(cursor, ref pickup);
+        Assert.Equal(bonus, up);
+        AssertAshlarCount(cursor, bonus, "cursor after pickup");
+        ItemStackMoveOperation putBack = MoveOp(player, EnumMouseButton.Left, cursor.StackSize);
+        int down = cursor.TryPutInto(held, ref putBack);
+        Assert.Equal(bonus, down);
+        Assert.True(cursor.Empty);
+        AssertAshlarCount(held, bonus, "hotbar after put-back");
+
+        ItemStack? one = held.TakeOut(1);
+        Assert.NotNull(one);
+        Assert.Equal(1, one!.StackSize);
+        Assert.Equal(bonus - 1, held.StackSize);
+        ItemSlot oneSlot = new DummySlot(one);
+        ItemStackMoveOperation rejoin = MoveOp(player, EnumMouseButton.Left, 1);
+        int merged = oneSlot.TryPutInto(held, ref rejoin);
+        Assert.Equal(1, merged);
+        Assert.True(oneSlot.Empty);
+        AssertAshlarCount(held, bonus, "hotbar after split and rejoin");
+
+        ItemSlot other = RequireSlot(hotbar, 1);
+        Assert.True(other.Empty);
+        ItemStackMoveOperation shift = MoveOp(player, EnumMouseButton.Left, held.StackSize);
+        int shifted = held.TryPutInto(other, ref shift);
+        Assert.Equal(bonus, shifted);
+        Assert.True(held.Empty);
+        AssertAshlarCount(other, bonus, "second hotbar slot");
+        ItemStackMoveOperation shiftBack = MoveOp(player, EnumMouseButton.Left, other.StackSize);
+        int back = other.TryPutInto(held, ref shiftBack);
+        Assert.Equal(bonus, back);
+        AssertAshlarCount(held, bonus, "hotbar after slot move");
+
+        ItemSlot plain = RequireSlot(hotbar, 2);
+        plain.Itemstack = new ItemStack(held.Itemstack!.Block, recipeBase);
+        plain.MarkDirty();
+        int plainBefore = plain.StackSize;
+        int heldBefore = held.StackSize;
+        ItemStackMoveOperation ontoPlain = MoveOp(player, EnumMouseButton.Left, held.StackSize);
+        _ = held.TryPutInto(plain, ref ontoPlain);
+        int heldAfter = held.Empty ? 0 : held.StackSize;
+        int plainAfter = plain.Empty ? 0 : plain.StackSize;
+        Assert.True(
+            heldAfter + plainAfter == heldBefore + plainBefore,
+            $"Merging the bonus stack onto a vanilla stack of {recipeBase} changed the total from {heldBefore + plainBefore} to {heldAfter + plainAfter}.");
+        Assert.True(
+            heldAfter + plainAfter > recipeBase,
+            $"Ashlar total fell to the vanilla recipe count {recipeBase}.");
+    }
+
+    [AtlasScenario]
+    [Trait("Layer", "Action")]
+    [Trait("Kind", "CraftMutateOutput")]
+    public async Task ClaystoneAshlar_HalfTake_Should_KeepStonelayerQuantity()
+    {
+        ITestPlayer joined = await World.JoinPlayer("AshlarHalfTake");
+        IPlayer player = joined.Player;
+        IPlayerProgress progress = RequireProgress(player);
+        GrantStoneLayerMax(progress);
+
+        InventoryCraftingGrid craft = SetupClaystoneAshlar(player);
+        ItemStack preview = craft[craft.Count - 1].Itemstack!;
+        Assert.True(CraftMutateOutputStation.TryGetRecipeBase(preview, out int recipeBase));
+        Assert.Equal(2, recipeBase);
+        int bonus = preview.StackSize;
+        Assert.True(bonus > recipeBase, $"Expected a bonus preview above {recipeBase}, got {bonus}.");
+
+        IInventory mouse = RequireMouse(player);
+        ItemSlot cursor = RequireSlot(mouse, 0);
+        Assert.True(cursor.Empty);
+
+        int taken = 0;
+        for (int i = 0; i < 6; i++)
+        {
+            ItemSlot output = craft[craft.Count - 1];
+            if (output.Empty || output.Itemstack?.Collectible?.Code?.Path != "stonebricks-claystone")
+            {
+                break;
+            }
+
+            int request = Math.Max(1, output.StackSize / 2);
+            ItemStackMoveOperation op = MoveOp(player, EnumMouseButton.Right, request);
+            int moved = output.TryPutInto(cursor, ref op);
+            if (moved <= 0)
+            {
+                break;
+            }
+
+            taken += moved;
+        }
+
+        Assert.True(
+            taken == bonus,
+            $"Half-takes of one ashlar craft moved {taken}, expected the bonus count {bonus} (vanilla {recipeBase}).");
+        Assert.Equal(bonus, cursor.StackSize);
+
+        ClearHotbar(player, 1);
+        ItemSlot held = RequireSlot(player.InventoryManager.GetHotbarInventory(), 0);
+        ItemStackMoveOperation park = MoveOp(player, EnumMouseButton.Left, cursor.StackSize);
+        int parked = cursor.TryPutInto(held, ref park);
+        Assert.Equal(bonus, parked);
+        Assert.Equal("stonebricks-claystone", held.Itemstack?.Collectible?.Code?.Path);
+        Assert.Equal(bonus, held.StackSize);
+
+        ItemStack? split = held.TakeOut(1);
+        Assert.NotNull(split);
+        Assert.Equal(bonus - 1, held.StackSize);
+        ItemSlot splitSlot = new DummySlot(split);
+        ItemStackMoveOperation rejoin = MoveOp(player, EnumMouseButton.Left, 1);
+        Assert.Equal(1, splitSlot.TryPutInto(held, ref rejoin));
+        Assert.Equal(bonus, held.StackSize);
+    }
+
+    static void AssertAshlarCount(ItemSlot slot, int expected, string step)
+    {
+        Assert.Equal("stonebricks-claystone", slot.Itemstack?.Collectible?.Code?.Path);
+        Assert.False(
+            CraftMutateOutputStation.TryGetRecipeBase(slot.Itemstack, out int leftover),
+            $"{step}: recipe-base stamp should be gone, found {leftover}.");
+        Assert.True(
+            slot.StackSize == expected,
+            $"{step}: expected {expected} claystone ashlar, got {slot.StackSize}.");
+    }
+
     static void AssertPreviewQuality(IPlayer player, ItemStack? preview)
     {
         Assert.NotNull(preview);
@@ -418,6 +597,80 @@ public class CraftMutateOutputScenarios : AtlasScenarioBase
         Assert.True(progress.GrantUnlock(Skill, "cleansplitter"));
         Assert.Equal(3, progress.GetUnlockTier(Skill, "cleansplitter"));
     }
+
+    static void GrantStoneLayerMax(IPlayerProgress progress)
+    {
+        progress.AddUnlockPoints(10);
+        progress.SetSkillLevel("construction", 40);
+        Assert.True(progress.GrantUnlock("construction", "stonelayer"));
+        Assert.True(progress.GrantUnlock("construction", "stonelayer"));
+        Assert.True(progress.GrantUnlock("construction", "stonelayer"));
+        Assert.Equal(3, progress.GetUnlockTier("construction", "stonelayer"));
+    }
+
+    static InventoryCraftingGrid SetupClaystoneAshlar(IPlayer player)
+    {
+        Item? brick = player.Entity.World.GetItem(new AssetLocation("game:stonebrick-claystone"));
+        Item? mortar = player.Entity.World.GetItem(new AssetLocation("game:mortar"));
+        Assert.NotNull(brick);
+        Assert.NotNull(mortar);
+
+        InventoryCraftingGrid craft = RequireCraftGrid(player);
+        // "LLL / LCL / LLL" on the 3-wide grid. Center is mortar.
+        int[] brickSlots = [0, 1, 2, 3, 5, 6, 7, 8];
+        foreach (int slot in brickSlots)
+        {
+            craft[slot].Itemstack = new ItemStack(brick, 1);
+        }
+
+        craft[4].Itemstack = new ItemStack(mortar, 1);
+        craft.OnItemSlotModified(craft[0]);
+
+        ItemSlot output = craft[craft.Count - 1];
+        Assert.True(
+            output.Itemstack?.Collectible?.Code?.Path == "stonebricks-claystone",
+            $"Expected claystone ashlar in the output slot, got {output.Itemstack?.Collectible?.Code}.");
+        return craft;
+    }
+
+    static IInventory RequireMouse(IPlayer player)
+    {
+        IInventory? mouse = player.InventoryManager.GetOwnInventory(GlobalConstants.mousecursorInvClassName);
+        Assert.NotNull(mouse);
+        Assert.True(mouse!.Count > 0, "Expected a mouse-cursor slot.");
+        return mouse;
+    }
+
+    static void ClearHotbar(IPlayer player, int count)
+    {
+        IInventory hotbar = player.InventoryManager.GetHotbarInventory();
+        Assert.NotNull(hotbar);
+        int n = Math.Min(count, hotbar.Count);
+        for (int i = 0; i < n; i++)
+        {
+            ItemSlot slot = RequireSlot(hotbar, i);
+            slot.Itemstack = null;
+            slot.MarkDirty();
+        }
+    }
+
+    static ItemSlot RequireSlot(IInventory inventory, int index)
+    {
+        ItemSlot? slot = inventory[index];
+        Assert.NotNull(slot);
+        return slot!;
+    }
+
+    static ItemStackMoveOperation MoveOp(IPlayer player, EnumMouseButton button, int requested) =>
+        new(
+            player.Entity.World,
+            button,
+            (EnumModifierKey)0,
+            EnumMergePriority.AutoMerge,
+            requestedQuantity: requested)
+        {
+            ActingPlayer = player
+        };
 
     static Item RequireFirewood(IPlayer player)
     {

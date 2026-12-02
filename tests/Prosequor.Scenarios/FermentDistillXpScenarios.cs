@@ -103,7 +103,10 @@ public class FermentDistillXpScenarios : AtlasScenarioBase
         PourIntoBarrel(pourer, barrel, StampedJuice(pourer.PlayerUID));
         Assert.Equal(1, ContributorWeight(barrel, pourer.PlayerUID));
 
+        // Packet 1337 is rejected outside picking range. The sealer's spawn is a separate roll.
+        await other.TeleportTo(barrel.Pos);
         Seal(barrel, sealer);
+        Assert.True(barrel.Sealed);
         Assert.Equal(sealer.PlayerUID, CraftAttribution.TryGetMakerUid(barrel.Inventory[1].Itemstack));
         Assert.Equal(1, ContributorWeight(barrel, pourer.PlayerUID));
         Assert.Equal(1, ContributorWeight(barrel, sealer.PlayerUID));

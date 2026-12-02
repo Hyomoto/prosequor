@@ -194,7 +194,12 @@ public static class SkillDescriptionResolver
 
             if (format is "fractionPercent" or "percent")
             {
-                args.Add(new FormattedDescriptionArg { Value = total, Format = format });
+                args.Add(new FormattedDescriptionArg
+                {
+                    Value = total,
+                    Format = format,
+                    Invert = ReadInvert(expression)
+                });
             }
             else
             {
@@ -561,8 +566,16 @@ public static class SkillDescriptionResolver
             return "";
         }
 
-        return new FormattedDescriptionArg { Value = knot, Format = "fractionPercent" };
+        return new FormattedDescriptionArg
+        {
+            Value = knot,
+            Format = "fractionPercent",
+            Invert = ReadInvert(expression)
+        };
     }
+
+    internal static bool ReadInvert(JObject expression) =>
+        expression.Value<bool?>("invert") == true;
 
     static bool TryLookupValidatedTable(
         string selector,

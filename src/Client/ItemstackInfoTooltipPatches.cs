@@ -288,6 +288,10 @@ public static class ItemstackInfoTooltipPatches
             shCtx.Dispose();
             shSurface.Dispose();
 
+            // Finish the plate on this thread. Image surfaces keep drawing after Flush;
+            // a recording surface uses it as the handoff before the main thread paints.
+            surface.Flush();
+
             api.Event.EnqueueMainThreadTask(() =>
             {
                 if (host != null && gen != host.RecomposeGen)

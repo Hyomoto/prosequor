@@ -45,6 +45,11 @@ public sealed class FormattedDescriptionArg
 {
     public required decimal Value { get; init; }
     public required string Format { get; init; }
+
+    /// <summary>
+    /// When true, a positive value uses the red percent wrap and any other value uses green.
+    /// </summary>
+    public bool Invert { get; init; }
 }
 
 /// <summary>Compiled skill-tree node. Coordinates are abstract layers/orders; UI maps them to pixels.</summary>

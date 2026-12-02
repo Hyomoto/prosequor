@@ -449,7 +449,7 @@
         "minSkillLevel": 20,
         "descriptionLang": "unlockdesc-forestry-woodland-spirit",
         "descriptionParams": [
-          { "sum": [ "0.value" ], "format": "fractionPercent" }
+          { "sum": [ "0.value" ], "format": "fractionPercent", "invert": true }
         ],
         "tiers": [
           {
@@ -468,7 +468,7 @@
             "effects": [
               {
                 "replicate": 0,
-                "params": { "value": 0.7 }
+                "params": { "value": -0.3 }
               }
             ]
           },
@@ -477,7 +477,7 @@
             "effects": [
               {
                 "replicate": 0,
-                "params": { "value": 0.6 }
+                "params": { "value": -0.4 }
               }
             ]
           }

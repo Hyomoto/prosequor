@@ -254,11 +254,17 @@ Array of positional args for `descriptionLang` (`{0}`, `{1}`, …).
 | `"root.0.perSkillLevel"`                                           | Skill root `effects`                                                                                                                                                                                                                     |
 | `"prev.0.base"`                                                    | Previous tier (nodes only; missing treated as 0 in sums)                                                                                                                                                                                 |
 | `"axeexpert.0.perLevel"`                                           | Skill hover only: owned tier of node `axeexpert` (0 if unowned)                                                                                                                                                                          |
-| `{ "sum": ["0.base", "prev.0.base"], "format": "percent" }`        | Sum selectors; `format` optional: `percent` | `fractionPercent`. A negative value prints as its magnitude in red                                                                                                                         |
+| `{ "sum": ["0.base", "prev.0.base"], "format": "percent" }`        | Sum selectors; `format` optional: `percent` \| `fractionPercent`. Optional `invert`. A negative value prints as its magnitude in red, unless `invert` is true |
 | `{ "table": "0.table", "end": "max", "format": "qualityPercent" }` | One knot from a number-array param. `end` is `min` (first entry) or `max` (last entry); omit `end` for `max`. Prints as `fractionPercent`. Does not use `sum`. A missing array, an empty array, or a non-number entry is a compile error |
 
 
 Bare `"base"` resolves across all current-tier effects (ambiguous if several share the key) — prefer scoped `index.param`.
+
+`invert` (optional, default false) applies to `percent`, `fractionPercent`, and `qualityPercent`. The printed magnitude does not change. Without it, a negative value is red and any other value is green. With `"invert": true`, a positive value is red and any other value is green.
+
+```json
+{ "sum": ["0.value"], "format": "fractionPercent", "invert": true }
+```
 
 ### `totalParams`
 

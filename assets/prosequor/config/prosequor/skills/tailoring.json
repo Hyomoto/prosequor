@@ -661,7 +661,7 @@
         "minSkillLevel": 30,
         "descriptionLang": "unlockdesc-tailoring-careful-stitching",
         "descriptionParams": [
-          { "sum": [ "0.value" ], "format": "fractionPercent" }
+          { "sum": [ "0.value" ], "format": "fractionPercent", "invert": true }
         ],
         "tiers": [
           {
