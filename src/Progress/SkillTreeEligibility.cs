@@ -90,7 +90,7 @@ public static class SkillTreeEligibility
     /// When false, skips unlock-point / hobby-spendable checks (admin <c>GrantUnlock</c>).
     /// </param>
     /// <param name="specializationLevels">
-    /// Player levels that grant a specialization slot. Empty means no slots.
+    /// Player levels that each raise the specialization maximum by one. Empty means a maximum of zero.
     /// </param>
     public static UnlockPurchaseStatus Evaluate(
         SkillDef? skill,

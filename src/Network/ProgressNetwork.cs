@@ -106,7 +106,8 @@ public class ProgressNetwork
             MaxPlayerLevel = profile.MaxPlayerLevel,
             SkillPointsPerPlayerLevel = ToRunDtos(profile.SkillPointsPerPlayerLevel),
             SkillPointsPerSkillLevel = ToRunDtos(profile.SkillPointsPerSkillLevel),
-            SpecializationLevels = ToRunDtos(profile.SpecializationLevels)
+            SpecializationLevels = ToRunDtos(profile.SpecializationLevels),
+            AttributeLevels = ToRunDtos(profile.AttributeLevels)
         }, player);
     }
 
@@ -274,7 +275,8 @@ public class ProgressNetwork
             packet.MaxPlayerLevel,
             FromRunDtos(packet.SkillPointsPerPlayerLevel),
             FromRunDtos(packet.SkillPointsPerSkillLevel),
-            FromRunDtos(packet.SpecializationLevels)));
+            FromRunDtos(packet.SpecializationLevels),
+            FromRunDtos(packet.AttributeLevels)));
         ProgressionProfileReceived?.Invoke();
     }
 

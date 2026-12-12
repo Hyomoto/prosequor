@@ -1,3 +1,4 @@
+using Prosequor.Ability.Hooks;
 using Prosequor.Xp.Activity;
 using Vintagestory.API.Common;
 using Vintagestory.GameContent;
@@ -124,7 +125,28 @@ public static class CookQualityStation
     }
 
     /// <summary>
+    /// Oven results that receive the cook quality stamp (pies/bread at perfect only).
+    /// </summary>
+    public const string OvenFinishedCollectionId = "oven-finished";
+
+    /// <summary>
+    /// True when <paramref name="stack"/> is in <see cref="OvenFinishedCollectionId"/>
+    /// (pie-perfect / bread-*-perfect). Partbaked and charred are not.
+    /// </summary>
+    public static bool IsOvenFinished(IWorldAccessor? world, ItemStack? stack)
+    {
+        if (world?.Api == null || stack?.Collectible == null)
+        {
+            return false;
+        }
+
+        CollectionIndex? index = ProsequorModSystem.For(world.Api)?.Collections?.Index;
+        return index != null && index.StackMatches(OvenFinishedCollectionId, stack);
+    }
+
+    /// <summary>
     /// After an oven slot's item code changes. Quantity is the stack that came out.
+    /// Quality stamps only at oven-finished (perfect); XP still emits every stage.
     /// </summary>
     public static void OnAfterOvenBake(BlockEntityOven oven, ItemStack? baked)
     {
@@ -145,7 +167,11 @@ public static class CookQualityStation
         {
             string? caller = EventFactBuilder.CodeOf(oven.Block);
             int quantity = Math.Max(0, baked.StackSize);
-            TryStamp(oven.Api.World, cookerUid, baked, caller);
+            if (IsOvenFinished(oven.Api.World, baked))
+            {
+                TryStamp(oven.Api.World, cookerUid, baked, caller);
+            }
+
             CraftedProductXp.Emit(
                 oven.Api.World,
                 cookerUid,

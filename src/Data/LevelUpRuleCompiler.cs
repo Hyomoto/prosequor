@@ -89,7 +89,7 @@ public static class LevelUpRuleCompiler
         {
             errors.Add(
                 $"level-up rule '{id}' action '{actionRaw}' no longer grants. "
-                + "Skill points and specialization slots come from the progression table.");
+                + "Skill points and the specialization maximum come from the progression table.");
             return null;
         }
 
@@ -141,23 +141,24 @@ public static class LevelUpRuleCompiler
                 return null;
             }
 
-            if (!string.Equals(attributeKey, LevelUpRuleDef.BucketsKey, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(attributeKey, LevelUpRuleDef.BucketsKey, StringComparison.OrdinalIgnoreCase))
             {
-                string? canonical = AttributeIds.Canonicalize(attributeKey, attributeCatalog);
-                if (canonical == null)
-                {
-                    errors.Add(
-                        $"level-up rule '{id}' unknown attribute key '{attributeKey}' "
-                        + $"(expected {LevelUpRuleDef.BucketsKey} or a loaded attribute id).");
-                    return null;
-                }
+                errors.Add(
+                    $"level-up rule '{id}' params.key '{LevelUpRuleDef.BucketsKey}' no longer grants. "
+                    + "Attribute soft-resets come from the progression table (attributeLevels).");
+                return null;
+            }
 
-                attributeKey = canonical;
-            }
-            else
+            string? canonical = AttributeIds.Canonicalize(attributeKey, attributeCatalog);
+            if (canonical == null)
             {
-                attributeKey = LevelUpRuleDef.BucketsKey;
+                errors.Add(
+                    $"level-up rule '{id}' unknown attribute key '{attributeKey}' "
+                    + "(expected a loaded attribute id).");
+                return null;
             }
+
+            attributeKey = canonical;
         }
         else if (!string.IsNullOrWhiteSpace(attributeKey))
         {
@@ -198,6 +199,44 @@ public static class LevelUpRuleCompiler
 
         return string.Equals(raw, ActionEarnSkillPoint, StringComparison.OrdinalIgnoreCase)
             || string.Equals(raw, ActionEarnSpecializationPoint, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// <c>earn-attribute</c> with <c>key: buckets</c> is retired.
+    /// Soft-resets come from progression <c>attributeLevels</c>.
+    /// </summary>
+    public static bool IsRetiredBucketsGrant(LevelUpRuleJson? row)
+    {
+        if (row == null)
+        {
+            return false;
+        }
+
+        string action = row.action?.Trim() ?? "";
+        if (action.Length == 0)
+        {
+            return false;
+        }
+
+        if (!action.Contains(':'))
+        {
+            action = "prosequor:" + action;
+        }
+
+        if (!string.Equals(action, ActionEarnAttribute, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (row.@params == null
+            || !row.@params.TryGetValue("key", StringComparison.OrdinalIgnoreCase, out JToken? keyTok)
+            || keyTok.Type != JTokenType.String)
+        {
+            return false;
+        }
+
+        string? key = keyTok.Value<string>()?.Trim();
+        return string.Equals(key, LevelUpRuleDef.BucketsKey, StringComparison.OrdinalIgnoreCase);
     }
 
     static bool TryParseAction(string action, out LevelUpActionKind kind)

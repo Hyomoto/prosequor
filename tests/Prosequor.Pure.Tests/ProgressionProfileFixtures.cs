@@ -39,6 +39,22 @@ public static class ProgressionProfileFixtures
             Assert.Fail("[prosequor] Level set '10,20,30,40,50' does not match the baseline specialization list.");
         }
 
+        ExpectSame(
+            "5..15^5,19..27^4,30..39^3,41..49^2,50..",
+            "5,10,15,19,23,27,30,33,36,39,41,43,45,47,49,50");
+        ExpectSame(
+            "5..15^5,19..27^4,30..39^3,41..49^2,..",
+            "5..15^5,19..27^4,30..39^3,41..49^2,50..");
+        if (MustParse("5..15^5,19..27^4,30..39^3,41..49^2,50..")
+            != ProgressionProfile.Baseline.AttributeLevels)
+        {
+            Assert.Fail("[prosequor] Level set does not match the baseline attribute list.");
+        }
+
+        LevelSet openAttr = MustParse("5..15^5,19..27^4,30..39^3,41..49^2,50..", 60);
+        ExpectCount(openAttr, 26, "attributeLevels open to 60");
+        ExpectCrossed(openAttr, 50, 60, 10, "attributeLevels open to 60");
+
         ExpectCount(MustParse("1..11^3"), 4, "1..11^3");
         ExpectAtMost(MustParse("1..11^3"), 9, 3, "1..11^3");
         ExpectAtMost(MustParse("1..11^3"), 10, 4, "1..11^3");
@@ -255,6 +271,9 @@ public static class ProgressionProfileFixtures
             || profile.SpecializationSlotCount(9) != 0
             || profile.SpecializationSlotCount(10) != 1
             || profile.SpecializationSlotCount(50) != 5
+            || profile.AttributeGrantsForPlayerLevel(4, 5) != 1
+            || profile.AttributeGrantsForPlayerLevel(5, 6) != 0
+            || profile.AttributeGrantsForPlayerLevel(1, 50) != 16
             || profile.MaxPlayerLevel != 50
             || profile.XpGain != 1f)
         {
@@ -307,6 +326,7 @@ public static class ProgressionProfileFixtures
         if (!IsFullTable(defaults, ProgressionProfile.MultiplayerPresetId, xpGain: 3)
             || Math.Abs(resolved.XpGain - 3f) > 0.0001f
             || resolved.SpecializationSlotCount(50) != 5
+            || resolved.AttributeGrantsForPlayerLevel(1, 50) != 16
             || warnings.Count != 0)
         {
             Assert.Fail("[prosequor] Progression fixture failed (default table fills, custom xp stays).");
@@ -323,7 +343,7 @@ public static class ProgressionProfileFixtures
         if (single["xpGain"]?.Value<int>() != 2
             || single["specializationLevels"]?.Value<string>() != "20,40"
             || single["appliedPreset"]?.Value<string>() != ProgressionProfile.SinglePlayerPresetId
-            || single.Count != 7
+            || single.Count != 8
             || Math.Abs(singleResolved.XpGain - 2f) > 0.0001f
             || singleResolved.SpecializationSlotCount(50) != 2)
         {
@@ -351,6 +371,7 @@ public static class ProgressionProfileFixtures
             ["skillPointsPerPlayerLevel"] = "1..50",
             ["skillPointsPerSkillLevel"] = "20,40,60,80,100",
             ["specializationLevels"] = "10,20,30,40,50",
+            ["attributeLevels"] = "5..15^5,19..27^4,30..39^3,41..49^2,50..",
             ["xpGain"] = 1
         };
         followed["preset"] = ProgressionProfile.SinglePlayerPresetId;
@@ -404,7 +425,7 @@ public static class ProgressionProfileFixtures
             || unknown["preset"]?.Value<string>() != "prosequor:missing"
             || unknown["appliedPreset"]?.Value<string>() != "prosequor:missing"
             || unknown["xpGain"]?.Value<int>() != 4
-            || unknown.Count != 7
+            || unknown.Count != 8
             || Math.Abs(missing.XpGain - 4f) > 0.0001f
             || missing.SpecializationSlotCount(50) != 5)
         {
@@ -445,15 +466,18 @@ public static class ProgressionProfileFixtures
         string presetId,
         int xpGain,
         string? specializationLevels = null,
-        string? skillPointsPerSkillLevel = null)
+        string? skillPointsPerSkillLevel = null,
+        string? attributeLevels = null)
     {
-        return root.Count == 7
+        return root.Count == 8
             && root["preset"]?.Value<string>() == presetId
             && root["appliedPreset"]?.Value<string>() == presetId
             && root["maxPlayerLevel"]?.Value<int>() == 50
             && root["skillPointsPerPlayerLevel"]?.Value<string>() == "1..50"
             && root["skillPointsPerSkillLevel"]?.Value<string>() == (skillPointsPerSkillLevel ?? "20,40,60,80,100")
             && root["specializationLevels"]?.Value<string>() == (specializationLevels ?? "10,20,30,40,50")
+            && root["attributeLevels"]?.Value<string>()
+                == (attributeLevels ?? "5..15^5,19..27^4,30..39^3,41..49^2,50")
             && root["xpGain"]?.Value<int>() == xpGain;
     }
 

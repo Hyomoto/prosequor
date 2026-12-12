@@ -221,20 +221,14 @@ public static class AttributeGrowthFixtures
         state.AttributeBuckets[AttributeIds.Perception] = 0.3f;
         AttributeScoreEntry[] scores = [new(AttributeIds.Strength, 0.5f)];
         AttributeGrowth.AddScores(state, scores, levelsGained: 1);
-        IReadOnlyList<string> winners = LevelUpRules.Apply(
-            state,
-            LevelUpRuleFixtures.DefaultRules(),
-            beforeLevel: 9,
-            afterLevel: 10,
-            new Random(1));
-        if (winners.Count != 1
-            || winners[0] != AttributeIds.Strength
+        string? winner = AttributeGrowth.TryGrow(state, new Random(1));
+        if (winner != AttributeIds.Strength
             || state.Attributes[AttributeIds.Strength] != 1
             || state.AttributeBuckets[AttributeIds.Strength] != 0f
             || state.AttributeBuckets[AttributeIds.Perception] != 0.3f)
         {
             Assert.Fail(
-                $"[prosequor] Attribute growth fixture failed (fill-before-grant; winners=[{string.Join(',', winners)}] strengthDelta={state.Attributes[AttributeIds.Strength]} strengthBucket={state.AttributeBuckets[AttributeIds.Strength]}).");
+                $"[prosequor] Attribute growth fixture failed (fill-before-grant; winner={winner} strengthDelta={state.Attributes[AttributeIds.Strength]} strengthBucket={state.AttributeBuckets[AttributeIds.Strength]}).");
         }
     }
 

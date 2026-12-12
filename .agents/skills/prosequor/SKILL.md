@@ -98,7 +98,7 @@ Server also starts XP adapters, effort polls, `FatherXp`, commands, and one acti
 | Attribute stat | `config/prosequor/stats/<id>.json` | `src/Data/AttributeStatRegistry.cs` | File `id` is the attribute; same effect envelope as skills, gated by score |
 | Trait map | `config/prosequor/trait-attributes.json` | `src/Data/TraitAttributeRegistry.cs` | Vanilla class-trait → attribute mapping; optional `skills` adds registered skill ids to that class set |
 | Class profile | `prosequor` object on `config/characterclasses.json` | `src/Data/ClassProfile.cs` | Absolute starting attributes (omitted ids are 10), optional skill ids, trait add/remove (`-code` removes), and starting node groups `{ skill, nodes }` |
-| Level-ups | `config/prosequor/level-ups.json` | `src/Data/LevelUpRegistry.cs` | Player-level grants; also graftable via contribution `levelUps` |
+| Level-ups | `config/prosequor/level-ups.json` | `src/Data/LevelUpRegistry.cs` | Named player-level attribute grants; also graftable via contribution `levelUps`. Soft-resets / skill points / specialization maximum are `progression.json` LevelSets |
 | XP rule | `xpRules` on the **owning skill** (or a contribution) | `src/Xp/XpRuleCompiler.cs` then `XpRuleRegistry` | No `skill` field — ownership is the enclosing skill |
 | Handbook | `assets/prosequor/config/handbook/*.json` | game handbook | Player prose only; not a code hook |
 | Lang / icons | `assets/<domain>/lang/`, texture paths on nodes | — | Required for contributed nodes |

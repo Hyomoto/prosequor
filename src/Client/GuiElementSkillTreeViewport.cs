@@ -887,6 +887,16 @@ public class GuiElementSkillTreeViewport : GuiElement
                         used,
                         allowed)))
                     .Append("</font><br>");
+                if (specializationLevels.TryGetFirstAbove(progress.PlayerLevel, out int nextLevel))
+                {
+                    int nextMax = specializationLevels.CountAtMost(nextLevel);
+                    sb.Append("<font color=\"#85A9C4\">-  ")
+                        .Append(EscapeVtml(Lang.Get(
+                            "prosequor:skilltree-specialization-next",
+                            nextMax,
+                            nextLevel)))
+                        .Append("</font><br>");
+                }
             }
         }
         string status = state switch

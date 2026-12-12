@@ -71,6 +71,12 @@
           "Label": "prosequor:imm-specialization-levels",
           "Description": "prosequor:imm-specialization-levels-desc",
           "Map": "specializationLevels"
+        },
+        {
+          "Type": "String",
+          "Label": "prosequor:imm-attribute-levels",
+          "Description": "prosequor:imm-attribute-levels-desc",
+          "Map": "attributeLevels"
         }
       ]
     }

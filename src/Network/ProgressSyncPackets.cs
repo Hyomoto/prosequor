@@ -116,4 +116,7 @@ public class ProgressionProfilePacket
 
     [ProtoMember(4)]
     public List<LevelRunDto> SpecializationLevels { get; set; } = new();
+
+    [ProtoMember(5)]
+    public List<LevelRunDto> AttributeLevels { get; set; } = new();
 }

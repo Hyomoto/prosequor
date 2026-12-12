@@ -1,7 +1,7 @@
 namespace Prosequor.Data;
 
 /// <summary>
-/// Resolved player cap, skill-point levels, specialization levels, and skill XP gain.
+/// Resolved player cap, skill-point levels, specialization levels, attribute levels, and skill XP gain.
 /// </summary>
 public sealed class ProgressionProfile
 {
@@ -16,6 +16,7 @@ public sealed class ProgressionProfile
         LevelSet.Parse("1..50", XpCurves.PlayerMaxLevel),
         LevelSet.Parse("20,40,60,80,100", XpCurves.SkillMaxLevel),
         LevelSet.Parse("10,20,30,40,50", XpCurves.PlayerMaxLevel),
+        LevelSet.Parse("5..15^5,19..27^4,30..39^3,41..49^2,50..", XpCurves.PlayerMaxLevel),
         DefaultXpGain);
 
     public string PresetId { get; }
@@ -23,6 +24,7 @@ public sealed class ProgressionProfile
     public LevelSet SkillPointsPerPlayerLevel { get; }
     public LevelSet SkillPointsPerSkillLevel { get; }
     public LevelSet SpecializationLevels { get; }
+    public LevelSet AttributeLevels { get; }
     public float XpGain { get; }
 
     public ProgressionProfile(
@@ -31,6 +33,7 @@ public sealed class ProgressionProfile
         LevelSet skillPointsPerPlayerLevel,
         LevelSet skillPointsPerSkillLevel,
         LevelSet specializationLevels,
+        LevelSet attributeLevels,
         float xpGain)
     {
         PresetId = string.IsNullOrWhiteSpace(presetId) ? MultiplayerPresetId : presetId;
@@ -40,6 +43,7 @@ public sealed class ProgressionProfile
         SkillPointsPerPlayerLevel = skillPointsPerPlayerLevel;
         SkillPointsPerSkillLevel = skillPointsPerSkillLevel;
         SpecializationLevels = specializationLevels;
+        AttributeLevels = attributeLevels;
         XpGain = xpGain < 0f ? DefaultXpGain : xpGain;
     }
 
@@ -48,6 +52,9 @@ public sealed class ProgressionProfile
 
     public int SkillPointsForSkillLevel(int before, int after) =>
         SkillPointsPerSkillLevel.CountCrossed(before, after);
+
+    public int AttributeGrantsForPlayerLevel(int before, int after) =>
+        AttributeLevels.CountCrossed(before, after);
 
     public int SpecializationSlotCount(int playerLevel) =>
         playerLevel < XpCurves.PlayerMinLevel ? 0 : SpecializationLevels.CountAtMost(playerLevel);
@@ -70,6 +77,7 @@ public sealed class ProgressionProfile
         LevelSet? skillPointsPerPlayerLevel = null,
         LevelSet? skillPointsPerSkillLevel = null,
         LevelSet? specializationLevels = null,
+        LevelSet? attributeLevels = null,
         float? xpGain = null) =>
         new(
             presetId ?? PresetId,
@@ -77,18 +85,21 @@ public sealed class ProgressionProfile
             skillPointsPerPlayerLevel ?? SkillPointsPerPlayerLevel,
             skillPointsPerSkillLevel ?? SkillPointsPerSkillLevel,
             specializationLevels ?? SpecializationLevels,
+            attributeLevels ?? AttributeLevels,
             xpGain ?? XpGain);
 
     public static ProgressionProfile FromRuns(
         int maxPlayerLevel,
         IEnumerable<LevelRun>? skillPointsPerPlayerLevel,
         IEnumerable<LevelRun>? skillPointsPerSkillLevel,
-        IEnumerable<LevelRun>? specializationLevels) =>
+        IEnumerable<LevelRun>? specializationLevels,
+        IEnumerable<LevelRun>? attributeLevels) =>
         new(
             MultiplayerPresetId,
             maxPlayerLevel,
             LevelSet.FromRuns(skillPointsPerPlayerLevel),
             LevelSet.FromRuns(skillPointsPerSkillLevel),
             LevelSet.FromRuns(specializationLevels),
+            LevelSet.FromRuns(attributeLevels),
             DefaultXpGain);
 }

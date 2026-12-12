@@ -235,6 +235,7 @@ public static class ProgressionLoader
         LevelSet? playerPoints = null;
         LevelSet? skillPoints = null;
         LevelSet? specs = null;
+        LevelSet? attributes = null;
         float? xpGain = null;
 
         foreach (string key in ServerProgressionConfig.OverlayKeys)
@@ -270,6 +271,10 @@ public static class ProgressionLoader
             {
                 specs = levels;
             }
+            else if (key == ServerProgressionConfig.KeyAttributeLevels)
+            {
+                attributes = levels;
+            }
         }
 
         profile = baseline.With(
@@ -277,6 +282,7 @@ public static class ProgressionLoader
             skillPointsPerPlayerLevel: playerPoints,
             skillPointsPerSkillLevel: skillPoints,
             specializationLevels: specs,
+            attributeLevels: attributes,
             xpGain: xpGain);
         return true;
     }

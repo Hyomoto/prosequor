@@ -88,8 +88,8 @@ public class SkillTreeNodeDef
     public bool IsRoot => RequireGroups.Count == 0;
 
     /// <summary>
-    /// When true, purchasing this node consumes one specialization slot
-    /// (one slot per 10 player levels, shared across all skills).
+    /// When true, purchasing this node counts toward the shared specialization maximum
+    /// (raised at listed player levels in the progression table).
     /// </summary>
     public bool IsSpecialization { get; set; }
 
@@ -185,7 +185,7 @@ public class SkillTreeNodeJson
     public int cost { get; set; } = 1;
     public int minSkillLevel { get; set; }
 
-    /// <summary>When true, this node spends a shared specialization slot.</summary>
+    /// <summary>When true, this node counts toward the shared specialization maximum.</summary>
     public bool specialization { get; set; }
 
     /// <summary>Optional layout hints for the visual grid solver.</summary>

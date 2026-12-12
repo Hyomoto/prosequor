@@ -149,7 +149,7 @@ Duplicate ids last-win. Omitted or empty = no fill.
 | `icon`                         | Texture path                                                                                                                                                                |
 | `cost`                         | Unlock points (global for normal skills; hobby spendable for hobbies; tier can override; default `1`)                                                                       |
 | `minSkillLevel`                | Floor for first tier (tier can override; default `0`)                                                                                                                       |
-| `specialization`               | `true` = spends a shared specialization slot; must be exactly 1 tier. Stripped on hobby skills. Slot capacity comes from [progression](#progression) `specializationLevels` |
+| `specialization`               | `true` = counts toward the shared specialization maximum; must be exactly 1 tier. Stripped on hobby skills. Maximum comes from [progression](#progression) `specializationLevels` |
 | `tiers`                        | Ranks; later tiers usually `replicate` earlier effects                                                                                                                      |
 | `layout`                       | Visual grid hints                                                                                                                                                           |
 | `requires` / `excludes`        | Prerequisites and mutual exclusion                                                                                                                                          |
@@ -1191,7 +1191,8 @@ Path: `progression.json`. One object. Last-win across mods.
   "maxPlayerLevel": 50,
   "skillPointsPerPlayerLevel": "1..50",
   "skillPointsPerSkillLevel": "20,40,60,80,100",
-  "specializationLevels": "10,20,30,40,50"
+  "specializationLevels": "10,20,30,40,50",
+  "attributeLevels": "5..15^5,19..27^4,30..39^3,41..49^2,50.."
 }
 ```
 
@@ -1201,15 +1202,16 @@ A missing end stops at the level before the next piece starts. A missing start b
 
 On a player list, an omitted end uses `maxPlayerLevel` from the same file. When that key is absent, the end is the cap already in effect. On `skillPointsPerSkillLevel`, an omitted end is 100.
 
-A listed level grants one point, or one specialization slot, when that level is reached. A new character is already player level 1, so player level 1 in `skillPointsPerPlayerLevel` does not grant at creation.
+A listed level grants one point, raises the specialization maximum by one, or grants one attribute soft-reset when that level is reached. A new character is already player level 1, so player level 1 in `skillPointsPerPlayerLevel` does not grant at creation.
 
 
-| Field                       | Meaning                                                               |
-| --------------------------- | --------------------------------------------------------------------- |
-| `maxPlayerLevel`            | Player level cap. Whole number ≥ 1. Default 50                        |
-| `skillPointsPerPlayerLevel` | Player levels that grant one skill point                              |
-| `skillPointsPerSkillLevel`  | Skill levels that grant one skill point. Hobbies do not use this list |
-| `specializationLevels`      | Player levels that grant one specialization slot                      |
+| Field                       | Meaning                                                                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| `maxPlayerLevel`            | Player level cap. Whole number ≥ 1. Default 50                                           |
+| `skillPointsPerPlayerLevel` | Player levels that grant one skill point                                                 |
+| `skillPointsPerSkillLevel`  | Skill levels that grant one skill point. Hobbies do not use this list                    |
+| `specializationLevels`      | Player levels that each raise how many specializations you can hold by one               |
+| `attributeLevels`           | Player levels that grant one attribute soft-reset (highest growth bucket under the cap) |
 
 
 
@@ -1238,6 +1240,7 @@ File: `ModConfig/prosequor/server.json`. Every progression key is stored.
   "skillPointsPerPlayerLevel": "1..50",
   "skillPointsPerSkillLevel": "20,40,60,80,100",
   "specializationLevels": "10,20,30,40,50",
+  "attributeLevels": "5..15^5,19..27^4,30..39^3,41..49^2,50..",
   "xpGain": 1,
   "appliedPreset": "prosequor:multiplayer"
 }
@@ -1263,16 +1266,16 @@ An unknown preset id keeps the id and uses the baseline table. Keys in the file 
 
 Path: `level-ups.json` or `level-ups/*.json`.
 
-Skill points and specialization slots are [progression](#progression) fields. `prosequor:earn-skill-point` and `prosequor:earn-specialization-point` do not grant; a rule that uses either action is skipped.
+Skill points, the specialization maximum, and attribute soft-resets are [progression](#progression) fields. `prosequor:earn-skill-point`, `prosequor:earn-specialization-point`, and `prosequor:earn-attribute` with `key: "buckets"` do not grant; those rules are skipped.
 
 ```json
 {
   "rules": [
     {
-      "id": "prosequor:earn-attribute",
-      "levels": [5, 10],
+      "id": "mymod:strength-at-5",
+      "levels": [5],
       "action": "prosequor:earn-attribute",
-      "params": { "key": "buckets", "value": 1 }
+      "params": { "key": "strength", "value": 1 }
     }
   ]
 }
@@ -1290,9 +1293,9 @@ Skill points and specialization slots are [progression](#progression) fields. `p
 
 
 
-| Action                     | Params                                                                                                                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prosequor:earn-attribute` | `key`: loaded attribute id → add `value` to growth (effective = class/trait baseline + growth, cap 18); or `key: "buckets"` → soft-reset growth `value` times. Optional `value` (default 1) |
+| Action                     | Params                                                                                                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prosequor:earn-attribute` | `key`: loaded attribute id → add `value` to growth (effective = class/trait baseline + growth, cap 18). Optional `value` (default 1). `key: "buckets"` is skipped |
 
 
 ---

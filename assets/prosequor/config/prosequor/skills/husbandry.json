@@ -9,7 +9,7 @@
   "xpRules": [
     {
       "id": "prosequor:feed-animal",
-      "amount": 0.1,
+      "amount": 0.25,
       "payee": "contributor",
       "when": {
         "activity": "prosequor:deed",
@@ -18,7 +18,7 @@
     },
     {
       "id": "prosequor:milk-friendly",
-      "amount": 1,
+      "amount": 2,
       "when": {
         "activity": "prosequor:deed",
         "tags": ["milked", "friendly"]
@@ -26,7 +26,7 @@
     },
     {
       "id": "prosequor:collect-egg",
-      "amount": 0.1,
+      "amount": 0.25,
       "pay": "quantity",
       "when": {
         "activity": "prosequor:collect-xp-item",
@@ -35,7 +35,7 @@
     },
     {
       "id": "prosequor:friendly-aged-up",
-      "amount": 5,
+      "amount": 10,
       "payee": "contributors",
       "when": {
         "activity": "prosequor:deed",
@@ -44,7 +44,7 @@
     },
     {
       "id": "prosequor:friendly-birth",
-      "amount": 5,
+      "amount": 10,
       "payee": "contributors",
       "when": {
         "activity": "prosequor:deed",
@@ -53,7 +53,7 @@
     },
     {
       "id": "prosequor:skep-harvest",
-      "amount": 0.2,
+      "amount": 0.8,
       "pay": "quantity",
       "payee": "contributors",
       "when": {
@@ -63,7 +63,7 @@
     },
     {
       "id": "prosequor:skep-propagate",
-      "amount": 1,
+      "amount": 2,
       "payee": "contributors",
       "when": {
         "activity": "prosequor:deed",
@@ -72,7 +72,7 @@
     },
     {
       "id": "prosequor:slaughter-husbandry",
-      "amount": [0.05, 2],
+      "amount": [0.1, 8],
       "pay": "effort",
       "when": {
         "activity": "prosequor:deed",
@@ -81,7 +81,7 @@
     },
     {
       "id": "prosequor:slaughter-trap-husbandry",
-      "amount": [0.05, 2],
+      "amount": [0.1, 8],
       "pay": "effort",
       "when": {
         "activity": "prosequor:deed",
@@ -90,7 +90,7 @@
     },
     {
       "id": "prosequor:butcher-husbandry",
-      "amount": 0.04,
+      "amount": 0.4,
       "pay": "quantity",
       "include": ["<meat>", "<fat>"],
       "when": {

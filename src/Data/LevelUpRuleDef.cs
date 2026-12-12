@@ -21,12 +21,12 @@ public sealed class LevelUpRuleDef
 
     public LevelUpActionKind Action { get; init; }
 
-    /// <summary>Grant amount (default 1). For attributes: TryGrow times or score delta.</summary>
+    /// <summary>Grant amount (default 1). For named attributes: score delta.</summary>
     public int Value { get; init; } = 1;
 
     /// <summary>
-    /// For <see cref="LevelUpActionKind.EarnAttribute"/>: known attribute id, or
-    /// <see cref="BucketsKey"/> to run soft-reset bucket growth.
+    /// For <see cref="LevelUpActionKind.EarnAttribute"/>: a loaded attribute id.
+    /// Soft-resets use progression <c>attributeLevels</c>, not this field.
     /// </summary>
     public string? AttributeKey { get; init; }
 

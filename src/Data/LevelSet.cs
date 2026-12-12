@@ -193,6 +193,51 @@ public readonly struct LevelSet : IEquatable<LevelSet>
         return total;
     }
 
+    /// <summary>First listed level strictly greater than <paramref name="level"/>.</summary>
+    public bool TryGetFirstAbove(int level, out int next)
+    {
+        next = 0;
+        int best = int.MaxValue;
+        bool found = false;
+        LevelRun[] items = Items;
+        for (int i = 0; i < items.Length; i++)
+        {
+            LevelRun run = items[i];
+            int candidate;
+            if (level < run.Start)
+            {
+                candidate = run.Start;
+            }
+            else if (level >= run.End)
+            {
+                continue;
+            }
+            else
+            {
+                int lastAtOrBefore = run.Start + ((level - run.Start) / run.Step) * run.Step;
+                candidate = lastAtOrBefore + run.Step;
+                if (candidate > run.End)
+                {
+                    continue;
+                }
+            }
+
+            if (candidate < best)
+            {
+                best = candidate;
+                found = true;
+            }
+        }
+
+        if (!found)
+        {
+            return false;
+        }
+
+        next = best;
+        return true;
+    }
+
     public bool Equals(LevelSet other)
     {
         if (count != other.count)

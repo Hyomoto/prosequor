@@ -68,6 +68,56 @@
   "tree": {
     "nodes": [
       {
+        "id": "fletcher",
+        "nameLang": "unlock-hunting-fletcher",
+        "icon": "textures/icons/hunting/fletcher.svg",
+        "cost": 1,
+        "minSkillLevel": 1,
+        "descriptionLang": "unlockdesc-hunting-fletcher",
+        "descriptionParams": [
+          { "table": "0.table", "end": "min", "format": "qualityPercent" },
+          { "table": "0.table", "format": "qualityPercent" }
+        ],
+        "tiers": [
+          {
+            "effects": [
+              {
+                "hook": "prosequor:crafting-interaction",
+                "verb": "prosequor:apply-quality",
+                "phase": "attributes",
+                "action": "prosequor:quality",
+                "when": {
+                  "tags": [ "target:<arrow>" ]
+                },
+                "params": {
+                  "key": "flight",
+                  "op": "scale",
+                  "table": [0, 0.2]
+                }
+              }
+            ]
+          },
+          {
+            "minSkillLevel": 10,
+            "effects": [
+              {
+                "replicate": 0,
+                "params": { "table": [0.1, 0.3] }
+              }
+            ]
+          },
+          {
+            "minSkillLevel": 20,
+            "effects": [
+              {
+                "replicate": 0,
+                "params": { "table": [0.2, 0.4] }
+              }
+            ]
+          }
+        ]
+      },
+      {
         "id": "campfire-cooking",
         "nameLang": "unlock-hunting-campfire-cooking",
         "icon": "textures/icons/hunting/campfire-cooking.svg",
@@ -122,7 +172,7 @@
         "nameLang": "unlock-hunting-stalker",
         "icon": "textures/icons/hunting/stalker.svg",
         "cost": 1,
-        "minSkillLevel": 1,
+        "minSkillLevel": 10,
         "descriptionLang": "unlockdesc-hunting-stalker",
         "descriptionParams": [
           { "sum": [ "0.value" ], "format": "fractionPercent", "invert": true }
@@ -139,7 +189,7 @@
             ]
           },
           {
-            "minSkillLevel": 10,
+            "minSkillLevel": 20,
             "effects": [
               {
                 "replicate": 0,
@@ -163,7 +213,7 @@
         "nameLang": "unlock-hunting-nice-shot",
         "icon": "textures/icons/hunting/nice-shot.svg",
         "cost": 1,
-        "minSkillLevel": 1,
+        "minSkillLevel": 5,
         "descriptionLang": "unlockdesc-hunting-nice-shot",
         "descriptionParams": [
           { "sum": [ "0.value" ], "format": "fractionPercent", "invert": true }
@@ -197,65 +247,15 @@
               }
             ]
           }
-        ]
-      },
-      {
-        "id": "fletcher",
-        "nameLang": "unlock-hunting-fletcher",
-        "icon": "textures/icons/hunting/fletcher.svg",
-        "cost": 1,
-        "minSkillLevel": 10,
-        "descriptionLang": "unlockdesc-hunting-fletcher",
-        "descriptionParams": [
-          { "table": "0.table", "end": "min", "format": "qualityPercent" },
-          { "table": "0.table", "format": "qualityPercent" }
         ],
-        "tiers": [
-          {
-            "effects": [
-              {
-                "hook": "prosequor:crafting-interaction",
-                "verb": "prosequor:apply-quality",
-                "phase": "attributes",
-                "action": "prosequor:quality",
-                "when": {
-                  "tags": [ "target:<arrow>" ]
-                },
-                "params": {
-                  "key": "flight",
-                  "op": "scale",
-                  "table": [0, 0.2]
-                }
-              }
-            ]
-          },
-          {
-            "minSkillLevel": 20,
-            "effects": [
-              {
-                "replicate": 0,
-                "params": { "table": [0.1, 0.3] }
-              }
-            ]
-          },
-          {
-            "minSkillLevel": 30,
-            "effects": [
-              {
-                "replicate": 0,
-                "params": { "table": [0.2, 0.4] }
-              }
-            ]
-          }
-        ],
-        "requires": [ "campfire-cooking" ]
+        "requires": [ "fletcher" ]
       },
       {
         "id": "skilled-skinning",
         "nameLang": "unlock-hunting-skilled-skinning",
         "icon": "textures/icons/hunting/skilled-skinning.svg",
         "cost": 1,
-        "minSkillLevel": 15,
+        "minSkillLevel": 10,
         "descriptionLang": "unlockdesc-hunting-skilled-skinning",
         "descriptionParams": [
           { "sum": [ "0.chance.base" ], "format": "fractionPercent" }
@@ -279,7 +279,7 @@
             ]
           },
           {
-            "minSkillLevel": 40,
+            "minSkillLevel": 20,
             "effects": [
               {
                 "replicate": 0,
@@ -293,44 +293,65 @@
         "requires": [ "campfire-cooking" ]
       },
       {
-        "id": "hunter",
-        "nameLang": "unlock-hunting-hunter",
-        "icon": "textures/icons/hunting/hunter.svg",
-        "cost": 1,
-        "minSkillLevel": 30,
-        "specialization": true,
-        "layout": { "columnBias": "right" },
-        "descriptionLang": "unlockdesc-hunting-hunter",
+        "id": "tracker",
+        "nameLang": "unlock-hunting-tracker",
+        "icon": "textures/icons/hunting/tracker.svg",
+        "minSkillLevel": 15,
+        "descriptionLang": "unlockdesc-hunting-tracker",
         "descriptionParams": [
-          { "sum": [ "0.value" ], "format": "fractionPercent" }
+          { "sum": [ "0.value" ] },
+          { "sum": [ "1.value" ] },
+          { "sum": [ "2.value" ] }
         ],
         "tiers": [
           {
             "effects": [
               {
-                "hook": "prosequor:progress",
-                "verb": "prosequor:skill-xp",
-                "phase": "amount",
+                "hook": "prosequor:player-interaction",
+                "verb": "prosequor:track-mark",
+                "phase": "range",
                 "action": "prosequor:number",
-                "params": { "op": "scale", "value": 0.4 }
+                "params": { "op": "add", "value": 30 }
               },
               {
-                "hook": "prosequor:progress",
-                "verb": "prosequor:skill-bucket",
-                "phase": "cap",
+                "hook": "prosequor:player-interaction",
+                "verb": "prosequor:track-mark",
+                "phase": "focus",
                 "action": "prosequor:number",
-                "params": { "op": "scale", "value": 1 }
+                "params": { "op": "add", "value": 5 }
+              },
+              {
+                "hook": "prosequor:player-interaction",
+                "verb": "prosequor:track-mark",
+                "phase": "angle",
+                "action": "prosequor:number",
+                "params": { "op": "add", "value": 90 }
               }
+            ]
+          },
+          {
+            "minSkillLevel": 25,
+            "effects": [
+              { "replicate": 0, "params": { "value": 40 } },
+              { "replicate": 1, "params": { "value": 4 } },
+              { "replicate": 2 }
+            ]
+          },
+          {
+            "minSkillLevel": 40,
+            "effects": [
+              { "replicate": 0, "params": { "value": 50 } },
+              { "replicate": 1, "params": { "value": 3 } },
+              { "replicate": 2 }
             ]
           }
         ],
-        "requires": [ "stalker", "nice-shot" ]
+        "requires": [ "stalker" ]
       },
       {
         "id": "bowyer",
         "nameLang": "unlock-hunting-bowyer",
         "icon": "textures/icons/hunting/bowyer.svg",
-        "cost": 1,
         "minSkillLevel": 20,
         "descriptionLang": "unlockdesc-hunting-bowyer",
         "descriptionParams": [
@@ -357,7 +378,7 @@
             ]
           },
           {
-            "minSkillLevel": 45,
+            "minSkillLevel": 40,
             "effects": [
               {
                 "replicate": 0,
@@ -375,16 +396,60 @@
             ]
           }
         ],
-        "requires": [ "fletcher" ]
+        "requires": [ "nice-shot" ]
+      },
+      {
+        "id": "hunter",
+        "nameLang": "unlock-hunting-hunter",
+        "icon": "textures/icons/hunting/hunter.svg",
+        "minSkillLevel": 30,
+        "specialization": true,
+        "descriptionLang": "unlockdesc-hunting-hunter",
+        "descriptionParams": [
+          { "sum": [ "0.value" ], "format": "fractionPercent" }
+        ],
+        "tiers": [
+          {
+            "effects": [
+              {
+                "hook": "prosequor:progress",
+                "verb": "prosequor:skill-xp",
+                "phase": "amount",
+                "action": "prosequor:number",
+                "params": { "op": "scale", "value": 0.4 }
+              },
+              {
+                "hook": "prosequor:progress",
+                "verb": "prosequor:skill-bucket",
+                "phase": "cap",
+                "action": "prosequor:number",
+                "params": { "op": "scale", "value": 1 }
+              }
+            ]
+          }
+        ],
+        "requires": [ "nice-shot", "tracker" ]
+      },
+      {
+        "id": "animal-sense",
+        "nameLang": "unlock-hunting-animal-sense",
+        "icon": "textures/icons/hunting/animal-sense.svg",
+        "minSkillLevel": 35,
+        "descriptionLang": "unlockdesc-hunting-animal-sense",
+        "tiers": [
+          {
+            "effects": []
+          }
+        ],
+        "requires": [ "tracker" ]
       },
       {
         "id": "heartseeker",
         "nameLang": "unlock-hunting-heartseeker",
         "icon": "textures/icons/hunting/heartseeker.svg",
-        "cost": 1,
         "minSkillLevel": 35,
-        "layout": { "columnBias": "left" },
         "descriptionLang": "unlockdesc-hunting-heartseeker",
+        "layout": { "columnBias": "right" },
         "descriptionParams": [
           { "sum": [ "0.value" ], "format": "fractionPercent" },
           { "sum": [ "1.value" ], "format": "percent" }
@@ -435,79 +500,7 @@
             ]
           }
         ],
-        "requires": [ "hunter" ]
-      },
-      
-      {
-        "id": "tracker",
-        "nameLang": "unlock-hunting-tracker",
-        "icon": "textures/icons/hunting/tracker.svg",
-        "cost": 1,
-        "minSkillLevel": 1,
-        "descriptionLang": "unlockdesc-hunting-tracker",
-        "descriptionParams": [
-          { "sum": [ "0.value" ] },
-          { "sum": [ "1.value" ] },
-          { "sum": [ "2.value" ] }
-        ],
-        "tiers": [
-          {
-            "effects": [
-              {
-                "hook": "prosequor:player-interaction",
-                "verb": "prosequor:track-mark",
-                "phase": "range",
-                "action": "prosequor:number",
-                "params": { "op": "add", "value": 30 }
-              },
-              {
-                "hook": "prosequor:player-interaction",
-                "verb": "prosequor:track-mark",
-                "phase": "focus",
-                "action": "prosequor:number",
-                "params": { "op": "add", "value": 5 }
-              },
-              {
-                "hook": "prosequor:player-interaction",
-                "verb": "prosequor:track-mark",
-                "phase": "angle",
-                "action": "prosequor:number",
-                "params": { "op": "add", "value": 90 }
-              }
-            ]
-          },
-          {
-            "minSkillLevel": 50,
-            "effects": [
-              { "replicate": 0, "params": { "value": 40 } },
-              { "replicate": 1, "params": { "value": 4 } },
-              { "replicate": 2 }
-            ]
-          },
-          {
-            "minSkillLevel": 70,
-            "effects": [
-              { "replicate": 0, "params": { "value": 50 } },
-              { "replicate": 1, "params": { "value": 3 } },
-              { "replicate": 2 }
-            ]
-          }
-        ],
-        "requires": [ "hunter" ]
-      },
-      {
-        "id": "animal-sense",
-        "nameLang": "unlock-hunting-animal-sense",
-        "icon": "textures/icons/hunting/animal-sense.svg",
-        "cost": 1,
-        "minSkillLevel": 50,
-        "descriptionLang": "unlockdesc-hunting-animal-sense",
-        "tiers": [
-          {
-            "effects": []
-          }
-        ],
-        "requires": [ "tracker" ]
+        "requires": [ "hunter", "animal-sense" ]
       },
       {
         "id": "focus-shot",
@@ -515,6 +508,7 @@
         "icon": "textures/icons/hunting/focus-shot.svg",
         "cost": 1,
         "minSkillLevel": 40,
+        "layout": { "columnBias": "left" },
         "descriptionLang": "unlockdesc-hunting-focus-shot",
         "descriptionParams": [
           { "sum": [ "0.value" ] },
@@ -561,7 +555,7 @@
             ]
           }
         ],
-        "requires": [ "heartseeker", "bowyer" ]
+        "requires": [ "hunter", "bowyer" ]
       }
     ]
   }

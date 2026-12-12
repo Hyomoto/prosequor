@@ -47,7 +47,15 @@ public sealed class LevelUpRegistry : ILevelUpRegistry
             {
                 warn?.Invoke(
                     $"[prosequor] Level-up rule '{kv.Key}' action '{kv.Value.action}' no longer grants. "
-                    + "Skill points and specialization slots come from the progression table.");
+                    + "Skill points and the specialization maximum come from the progression table.");
+                continue;
+            }
+
+            if (LevelUpRuleCompiler.IsRetiredBucketsGrant(kv.Value))
+            {
+                warn?.Invoke(
+                    $"[prosequor] Level-up rule '{kv.Key}' params.key 'buckets' no longer grants. "
+                    + "Attribute soft-resets come from the progression table (attributeLevels).");
                 continue;
             }
 

@@ -57,7 +57,7 @@
         "nameLang": "unlock-digging-shovelexpert",
         "icon": "textures/icons/digging/shovel-expert.svg",
         "cost": 1,
-        "minSkillLevel": 1,
+        "minSkillLevel": 30,
         "descriptionLang": "unlockdesc-digging-shovelexpert",
         "descriptionParams": [
           { "sum": [ "root.0.perSkillLevel", "prev.0.perSkillLevel" ], "format": "fractionPercent" },
@@ -78,7 +78,7 @@
             ]
           },
           {
-            "minSkillLevel": 20,
+            "minSkillLevel": 50,
             "effects": [
               {
                 "replicate": 0,
@@ -87,7 +87,7 @@
             ]
           },
           {
-            "minSkillLevel": 50,
+            "minSkillLevel": 70,
             "effects": [
               {
                 "replicate": 0,
@@ -96,7 +96,7 @@
             ]
           }
         ],
-        "requires": []
+        "requires": [ "clay-spotter", "saltpeter-digging", "shovelman" ]
       },
       {
         "id": "charcoaldigger",
@@ -199,7 +199,7 @@
             ]
           }
         ],
-        "requires": [ "shovelexpert" ]
+        "requires": [ "shovel-care" ]
       },
       {
         "id": "clay-digging",
@@ -387,7 +387,7 @@
         "nameLang": "unlock-digging-shovel-care",
         "icon": "textures/icons/digging/shovel-care.svg",
         "cost": 1,
-        "minSkillLevel": 30,
+        "minSkillLevel": 1,
         "descriptionLang": "unlockdesc-digging-shovel-care",
         "descriptionParams": [
           { "sum": [ "0.chance.base" ], "format": "fractionPercent" },
@@ -416,7 +416,7 @@
             ]
           },
           {
-            "minSkillLevel": 50,
+            "minSkillLevel": 20,
             "effects": [
               {
                 "replicate": 0,
@@ -427,7 +427,7 @@
             ]
           },
           {
-            "minSkillLevel": 70,
+            "minSkillLevel": 50,
             "effects": [
               {
                 "replicate": 0,
@@ -438,7 +438,7 @@
             ]
           }
         ],
-        "requires": [ "clay-spotter", "saltpeter-digging", "shovelman" ]
+        "requires": []
       }
     ]
   }

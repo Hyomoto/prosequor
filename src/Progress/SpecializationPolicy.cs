@@ -3,7 +3,7 @@ using Prosequor.Data;
 namespace Prosequor.Progress;
 
 /// <summary>
-/// Specialization capacity from the progression table.
+/// Shared specialization maximum from the progression table.
 /// Owned specializations are counted across every registered skill tree.
 /// </summary>
 public static class SpecializationPolicy

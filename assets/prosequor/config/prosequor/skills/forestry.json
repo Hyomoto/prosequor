@@ -68,6 +68,7 @@
         "cost": 1,
         "minSkillLevel": 1,
         "descriptionLang": "unlockdesc-forestry-seasoned-logger",
+        "layout": { "columnBias": "left" },
         "descriptionParams": [
           { "sum": [ "0.base" ], "format": "fractionPercent" },
           { "sum": [ "0.perSkillLevel" ], "format": "fractionPercent" },
@@ -113,150 +114,13 @@
         "requires": []
       },
       {
-        "id": "cleansplitter",
-        "nameLang": "unlock-forestry-cleansplitter",
-        "icon": "textures/icons/forestry/clean-splitter.svg",
-        "cost": 1,
-        "minSkillLevel": 15,
-        "descriptionLang": "unlockdesc-forestry-cleansplitter",
-        "descriptionParams": [
-          { "sum": [ "0.base" ] }
-        ],
-        "tiers": [
-          {
-            "effects": [
-              {
-                "hook": "prosequor:crafting-interaction",
-                "verb": "prosequor:mutate-output",
-                "phase": "quantity",
-                "action": "prosequor:number",
-                "when": {
-                  "tags": [ "target:<firewood>" ]
-                },
-                "params": { "op": "add", "base": 2, "perSkillLevel": 0, "cap": 2 }
-              }
-            ]
-          },
-          {
-            "minSkillLevel": 30,
-            "effects": [
-              {
-                "replicate": 0,
-                "params": { "base": 4, "perSkillLevel": 0, "cap": 4 }
-              }
-            ]
-          },
-          {
-            "minSkillLevel": 50,
-            "effects": [
-              {
-                "replicate": 0,
-                "params": { "base": 8, "perSkillLevel": 0, "cap": 8 }
-              }
-            ]
-          }
-        ],
-        "requires": [ "seasoned-logger" ]
-      },
-      {
-        "id": "carpentry",
-        "nameLang": "unlock-forestry-carpentry",
-        "icon": "textures/icons/forestry/carpentry.svg",
-        "cost": 1,
-        "minSkillLevel": 30,
-        "descriptionLang": "unlockdesc-forestry-carpentry",
-        "descriptionParams": [
-          { "sum": [ "0.base" ], "format": "fractionPercent" }
-        ],
-        "tiers": [
-          {
-            "effects": [
-              {
-                "hook": "prosequor:crafting-interaction",
-                "verb": "prosequor:mutate-output",
-                "phase": "quantity",
-                "action": "prosequor:number",
-                "when": {
-                  "tags": [ "target:<planks>" ]
-                },
-                "params": { "op": "scale", "base": 0.02, "perSkillLevel": 0, "cap": 0.02 }
-              }
-            ]
-          },
-          {
-            "minSkillLevel": 50,
-            "effects": [
-              {
-                "replicate": 0,
-                "params": { "base": 0.04, "perSkillLevel": 0, "cap": 0.04 }
-              }
-            ]
-          },
-          {
-            "minSkillLevel": 80,
-            "effects": [
-              {
-                "replicate": 0,
-                "params": { "base": 0.08, "perSkillLevel": 0, "cap": 0.08 }
-              }
-            ]
-          }
-        ],
-        "requires": [ "cleansplitter" ]
-      },
-      {
-        "id": "tree-felling",
-        "nameLang": "unlock-forestry-tree-felling",
-        "icon": "textures/icons/forestry/tree-felling.svg",
-        "cost": 1,
-        "minSkillLevel": 1,
-        "descriptionLang": "unlockdesc-forestry-tree-felling",
-        "descriptionParams": [
-          { "sum": [ "root.0.perSkillLevel", "prev.0.perSkillLevel" ], "format": "fractionPercent" },
-          { "sum": [ "root.0.perSkillLevel", "0.perSkillLevel" ], "format": "fractionPercent" }
-        ],
-        "tiers": [
-          {
-            "effects": [
-              {
-                "hook": "prosequor:block-interaction",
-                "verb": "prosequor:interaction-speed",
-                "action": "prosequor:number",
-                "when": {
-                  "tags": [ "target:<wood>", "caller:<axe>" ]
-                },
-                "params": { "op": "add", "ofBase": true, "base": 0, "perSkillLevel": 0.001 }
-              }
-            ]
-          },
-          {
-            "minSkillLevel": 1,
-            "effects": [
-              {
-                "replicate": 0,
-                "params": { "perSkillLevel": 0.002 }
-              }
-            ]
-          },
-          {
-            "minSkillLevel": 1,
-            "effects": [
-              {
-                "replicate": 0,
-                "params": { "perSkillLevel": 0.002 }
-              }
-            ]
-          }
-        ],
-        "requires": []
-      },
-      {
         "id": "axe-care",
         "nameLang": "unlock-forestry-axe-care",
         "icon": "textures/icons/forestry/axe-care.svg",
         "cost": 1,
         "minSkillLevel": 1,
         "descriptionLang": "unlockdesc-forestry-axe-care",
+        "layout": { "columnBias": "right" },
         "descriptionParams": [
           { "sum": [ "0.chance.base" ], "format": "fractionPercent" },
           { "sum": [ "0.chance.perSkillLevel" ], "format": "fractionPercent" },
@@ -384,7 +248,6 @@
         "descriptionParams": [
           { "sum": [ "0.value" ], "format": "fractionPercent" }
         ],
-        "layout": { "columnBias": "right" },
         "tiers": [
           {
             "effects": [
@@ -483,6 +346,146 @@
           }
         ],
         "requires": [ "sapling-saver" ]
+      },
+      
+      {
+        "id": "cleansplitter",
+        "nameLang": "unlock-forestry-cleansplitter",
+        "icon": "textures/icons/forestry/clean-splitter.svg",
+        "cost": 1,
+        "minSkillLevel": 30,
+        "descriptionLang": "unlockdesc-forestry-cleansplitter",
+        "layout": { "columnBias": "right" },
+        "descriptionParams": [
+          { "sum": [ "0.base" ] }
+        ],
+        "tiers": [
+          {
+            "effects": [
+              {
+                "hook": "prosequor:crafting-interaction",
+                "verb": "prosequor:mutate-output",
+                "phase": "quantity",
+                "action": "prosequor:number",
+                "when": {
+                  "tags": [ "target:<firewood>" ]
+                },
+                "params": { "op": "add", "base": 2, "perSkillLevel": 0, "cap": 2 }
+              }
+            ]
+          },
+          {
+            "minSkillLevel": 50,
+            "effects": [
+              {
+                "replicate": 0,
+                "params": { "base": 4, "perSkillLevel": 0, "cap": 4 }
+              }
+            ]
+          },
+          {
+            "minSkillLevel": 70,
+            "effects": [
+              {
+                "replicate": 0,
+                "params": { "base": 8, "perSkillLevel": 0, "cap": 8 }
+              }
+            ]
+          }
+        ],
+        "requires": [ "lumberjack" ]
+      },
+      {
+        "id": "carpentry",
+        "nameLang": "unlock-forestry-carpentry",
+        "icon": "textures/icons/forestry/carpentry.svg",
+        "cost": 1,
+        "minSkillLevel": 30,
+        "descriptionLang": "unlockdesc-forestry-carpentry",
+        "descriptionParams": [
+          { "sum": [ "0.base" ], "format": "fractionPercent" }
+        ],
+        "tiers": [
+          {
+            "effects": [
+              {
+                "hook": "prosequor:crafting-interaction",
+                "verb": "prosequor:mutate-output",
+                "phase": "quantity",
+                "action": "prosequor:number",
+                "when": {
+                  "tags": [ "target:<planks>" ]
+                },
+                "params": { "op": "scale", "base": 0.02, "perSkillLevel": 0, "cap": 0.02 }
+              }
+            ]
+          },
+          {
+            "minSkillLevel": 50,
+            "effects": [
+              {
+                "replicate": 0,
+                "params": { "base": 0.04, "perSkillLevel": 0, "cap": 0.04 }
+              }
+            ]
+          },
+          {
+            "minSkillLevel": 80,
+            "effects": [
+              {
+                "replicate": 0,
+                "params": { "base": 0.08, "perSkillLevel": 0, "cap": 0.08 }
+              }
+            ]
+          }
+        ],
+        "requires": [ "lumberjack" ]
+      },
+      {
+        "id": "tree-felling",
+        "nameLang": "unlock-forestry-tree-felling",
+        "icon": "textures/icons/forestry/tree-felling.svg",
+        "cost": 1,
+        "minSkillLevel": 30,
+        "descriptionLang": "unlockdesc-forestry-tree-felling",
+        "descriptionParams": [
+          { "sum": [ "root.0.perSkillLevel", "prev.0.perSkillLevel" ], "format": "fractionPercent" },
+          { "sum": [ "root.0.perSkillLevel", "0.perSkillLevel" ], "format": "fractionPercent" }
+        ],
+        "tiers": [
+          {
+            "effects": [
+              {
+                "hook": "prosequor:block-interaction",
+                "verb": "prosequor:interaction-speed",
+                "action": "prosequor:number",
+                "when": {
+                  "tags": [ "target:<wood>", "caller:<axe>" ]
+                },
+                "params": { "op": "add", "ofBase": true, "base": 0, "perSkillLevel": 0.001 }
+              }
+            ]
+          },
+          {
+            "minSkillLevel": 50,
+            "effects": [
+              {
+                "replicate": 0,
+                "params": { "perSkillLevel": 0.002 }
+              }
+            ]
+          },
+          {
+            "minSkillLevel": 70,
+            "effects": [
+              {
+                "replicate": 0,
+                "params": { "perSkillLevel": 0.002 }
+              }
+            ]
+          }
+        ],
+        "requires": [ "lumberjack" ]
       }
     ]
   }

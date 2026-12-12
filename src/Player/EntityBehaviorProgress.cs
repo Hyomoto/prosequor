@@ -1210,24 +1210,13 @@ public class EntityBehaviorProgress : EntityBehavior, IPlayerProgress, IAbilityC
         if (gained > 0)
         {
             state.UnlockPoints += ActiveProgression.SkillPointsForPlayerLevel(beforeLevel, state.PlayerLevel);
-            IReadOnlyList<LevelUpRuleDef> levelUpRules =
-                ProsequorModSystem.For(entity.Api)?.LevelUps.Rules
-                ?? Array.Empty<LevelUpRuleDef>();
-            IReadOnlyList<string> winners = LevelUpRules.Apply(
-                state,
-                levelUpRules,
-                beforeLevel,
-                state.PlayerLevel,
-                entity.World.Rand,
-                AttributeCatalog(),
-                CurrentAttributeBaselines());
-            attributeGains = winners;
-            foreach (string winner in winners)
+            attributeGains = ApplyPlayerLevelAttributeGrants(beforeLevel, state.PlayerLevel);
+            foreach (string winner in attributeGains)
             {
                 NotifyAttributeScoreChanged(winner);
             }
 
-            if (winners.Count == 0)
+            if (attributeGains.Count == 0)
             {
                 BumpProgressRevision();
             }
@@ -1258,17 +1247,7 @@ public class EntityBehaviorProgress : EntityBehavior, IPlayerProgress, IAbilityC
         if (gained > 0)
         {
             state.UnlockPoints += ActiveProgression.SkillPointsForPlayerLevel(before, state.PlayerLevel);
-            IReadOnlyList<LevelUpRuleDef> levelUpRules =
-                ProsequorModSystem.For(entity.Api)?.LevelUps.Rules
-                ?? Array.Empty<LevelUpRuleDef>();
-            attributeGains = LevelUpRules.Apply(
-                state,
-                levelUpRules,
-                before,
-                state.PlayerLevel,
-                entity.World.Rand,
-                AttributeCatalog(),
-                CurrentAttributeBaselines());
+            attributeGains = ApplyPlayerLevelAttributeGrants(before, state.PlayerLevel);
             foreach (string winner in attributeGains)
             {
                 NotifyAttributeScoreChanged(winner);
@@ -1341,6 +1320,44 @@ public class EntityBehaviorProgress : EntityBehavior, IPlayerProgress, IAbilityC
         state.Attributes[canonical] = delta;
         NotifyVisibleProgress(VisibleProgressChange.AttributeScores());
         NotifyAttributeScoreChanged(canonical);
+    }
+
+    /// <summary>
+    /// Soft-resets from <see cref="ProgressionProfile.AttributeLevels"/>, then named level-up rules.
+    /// </summary>
+    IReadOnlyList<string> ApplyPlayerLevelAttributeGrants(int beforeLevel, int afterLevel)
+    {
+        IReadOnlyList<string> catalog = AttributeCatalog();
+        IReadOnlyDictionary<string, int> baselines = CurrentAttributeBaselines(catalog);
+        List<string> winners = new();
+
+        int softResets = ActiveProgression.AttributeGrantsForPlayerLevel(beforeLevel, afterLevel);
+        for (int i = 0; i < softResets; i++)
+        {
+            string? winner = AttributeGrowth.TryGrow(state, entity.World.Rand, catalog, baselines);
+            if (winner != null)
+            {
+                winners.Add(winner);
+            }
+        }
+
+        IReadOnlyList<LevelUpRuleDef> levelUpRules =
+            ProsequorModSystem.For(entity.Api)?.LevelUps.Rules
+            ?? Array.Empty<LevelUpRuleDef>();
+        IReadOnlyList<string> named = LevelUpRules.Apply(
+            state,
+            levelUpRules,
+            beforeLevel,
+            afterLevel,
+            entity.World.Rand,
+            catalog,
+            baselines);
+        if (named.Count > 0)
+        {
+            winners.AddRange(named);
+        }
+
+        return winners;
     }
 
     /// <summary>Zero saturation fill, pending accrued XP, and bucket drain clocks.</summary>

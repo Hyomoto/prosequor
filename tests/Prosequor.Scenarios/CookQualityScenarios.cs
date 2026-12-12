@@ -278,7 +278,7 @@ public class CookQualityScenarios : AtlasScenarioBase
     [AtlasScenario]
     [Trait("Layer", "Pedigree")]
     [Trait("Kind", "CookQuality")]
-    public async Task OvenBake_Should_PayPartBaked_And_NotPayPerfectAgain()
+    public async Task OvenBake_Should_PayPartBaked_And_StampQualityOnlyAtPerfect()
     {
         ITestPlayer joined = await World.JoinPlayer("CookOven");
         IPlayer cook = joined.Player;
@@ -300,6 +300,8 @@ public class CookQualityScenarios : AtlasScenarioBase
         ItemStack? part = oven.Inventory[slot].Itemstack;
         Assert.NotNull(part);
         Assert.Contains("partbaked", part!.Collectible.Code.Path, StringComparison.OrdinalIgnoreCase);
+        Assert.False(CookQualityStation.IsOvenFinished(World.Api.World, part));
+        AssertNoCookQuality(part, "part-baked loaf");
         float partPay = ScenarioXp.PlannedCrafted(
             World.Api.World,
             Skill,
@@ -313,8 +315,26 @@ public class CookQualityScenarios : AtlasScenarioBase
         Assert.True(
             BakeUntil(oven, slot, "perfect"),
             "Expected the oven to finish the loaf.");
-        Assert.Contains("perfect", oven.Inventory[slot].Itemstack?.Collectible.Code.Path, StringComparison.OrdinalIgnoreCase);
+        ItemStack? perfect = oven.Inventory[slot].Itemstack;
+        Assert.NotNull(perfect);
+        Assert.Contains("perfect", perfect!.Collectible.Code.Path, StringComparison.OrdinalIgnoreCase);
+        Assert.True(CookQualityStation.IsOvenFinished(World.Api.World, perfect));
+        AssertCookQuality(perfect, "perfect loaf");
         Assert.Equal(afterPart, TotalCookingXp(cook));
+
+        float freshnessAtPerfect = CraftAttributeMods.GetFactor(perfect, FreshnessAttributeMutator.KeyName);
+        Assert.True(
+            BakeUntil(oven, slot, "charred"),
+            "Expected the loaf to char.");
+        ItemStack? charred = oven.Inventory[slot].Itemstack;
+        Assert.NotNull(charred);
+        Assert.Contains("charred", charred!.Collectible.Code.Path, StringComparison.OrdinalIgnoreCase);
+        Assert.False(CookQualityStation.IsOvenFinished(World.Api.World, charred));
+        AssertNoCookQuality(charred, "charred loaf");
+        Assert.Equal(afterPart, TotalCookingXp(cook));
+        Assert.True(
+            freshnessAtPerfect > 1.0001f && freshnessAtPerfect <= 1.5001f,
+            $"Perfect loaf freshness should be a single talent application, got {freshnessAtPerfect}.");
     }
 
     [AtlasScenario]
@@ -537,7 +557,7 @@ public class CookQualityScenarios : AtlasScenarioBase
     [AtlasScenario]
     [Trait("Layer", "Xp")]
     [Trait("Kind", "CookQuality")]
-    public async Task PieBake_Should_PayPartBakedOnce_NotTheFilling()
+    public async Task PieBake_Should_PayPartBakedOnce_And_StampQualityOnlyAtPerfect()
     {
         ITestPlayer joined = await World.JoinPlayer("CookPie");
         IPlayer cook = joined.Player;
@@ -555,6 +575,8 @@ public class CookQualityScenarios : AtlasScenarioBase
         ItemStack? part = oven.Inventory[0].Itemstack;
         Assert.NotNull(part);
         Assert.Contains("partbaked", part!.Collectible.Code.Path, StringComparison.OrdinalIgnoreCase);
+        Assert.False(CookQualityStation.IsOvenFinished(World.Api.World, part));
+        AssertNoCookQuality(part, "part-baked pie");
         string? caller = EventFactBuilder.CodeOf(oven.Block);
         float onePie = ScenarioXp.PlannedCrafted(
             World.Api.World,
@@ -576,10 +598,111 @@ public class CookQualityScenarios : AtlasScenarioBase
 
         float afterPart = TotalCookingXp(cook);
         Assert.True(BakeUntil(oven, 0, "perfect"), "Expected the pie to finish.");
+        ItemStack? perfect = oven.Inventory[0].Itemstack;
+        Assert.NotNull(perfect);
+        Assert.Contains("perfect", perfect!.Collectible.Code.Path, StringComparison.OrdinalIgnoreCase);
+        Assert.True(CookQualityStation.IsOvenFinished(World.Api.World, perfect));
+        AssertCookQuality(perfect, "perfect pie");
         Assert.Equal(afterPart, TotalCookingXp(cook));
+        float freshnessAtPerfect = CraftAttributeMods.GetFactor(perfect, FreshnessAttributeMutator.KeyName);
+
         Assert.True(BakeUntil(oven, 0, "charred"), "Expected the pie to char.");
-        Assert.Contains("charred", oven.Inventory[0].Itemstack?.Collectible.Code.Path, StringComparison.OrdinalIgnoreCase);
+        ItemStack? charred = oven.Inventory[0].Itemstack;
+        Assert.NotNull(charred);
+        Assert.Contains("charred", charred!.Collectible.Code.Path, StringComparison.OrdinalIgnoreCase);
+        Assert.False(CookQualityStation.IsOvenFinished(World.Api.World, charred));
+        AssertNoCookQuality(charred, "charred pie");
         Assert.Equal(afterPart, TotalCookingXp(cook));
+        Assert.True(
+            freshnessAtPerfect > 1.0001f && freshnessAtPerfect <= 1.5001f,
+            $"Perfect pie freshness should be a single talent application, got {freshnessAtPerfect}.");
+    }
+
+    [AtlasScenario]
+    [Trait("Layer", "Pedigree")]
+    [Trait("Kind", "CookQuality")]
+    public async Task OvenFinishedStack_Should_RestoreGradeAndFactors_OnTakeOut()
+    {
+        ITestPlayer joined = await World.JoinPlayer("CookOvenStack");
+        IPlayer cook = joined.Player;
+        AssertServer();
+        _ = cook;
+
+        Item bread = RequireItem("game:bread-spelt-perfect", "bread-spelt-perfect");
+        Assert.True(bread.MaxStackSize >= 2, "Expected perfect bread to stack for the pedigree peel test.");
+
+        ItemStack nice = new(bread, 1);
+        StampOvenUnit(
+            nice,
+            qualityLang: "prosequor:affix-quality-1",
+            satiety: 1.2f,
+            freshness: 1.3f,
+            hungerDelay: 1.1f);
+        ItemStack superior = new(bread, 1);
+        StampOvenUnit(
+            superior,
+            qualityLang: "prosequor:affix-quality-3",
+            satiety: 1.45f,
+            freshness: 1.4f,
+            hungerDelay: 1.25f);
+
+        Assert.True(ItemAffixes.TryGetQuality(nice, out ItemAffixEntry niceGrade));
+        Assert.True(ItemAffixes.TryGetQuality(superior, out ItemAffixEntry superiorGrade));
+        Assert.NotEqual(niceGrade.LangKey, superiorGrade.LangKey);
+
+        ItemSlot sink = new DummySlot(nice);
+        ItemSlot source = new DummySlot(superior);
+        ItemStackMoveOperation merge = new(
+            World.Api.World,
+            EnumMouseButton.Left,
+            (EnumModifierKey)0,
+            EnumMergePriority.AutoMerge,
+            requestedQuantity: 1);
+        int moved = source.TryPutInto(sink, ref merge);
+        Assert.Equal(1, moved);
+        Assert.True(source.Empty);
+        Assert.Equal(2, sink.StackSize);
+        Assert.False(
+            ProsequorStackPedigree.IsHomogeneous(sink.Itemstack),
+            "Mixed-grade bread should keep distinct Frozen pedigree units.");
+
+        ItemStack? peeled = sink.TakeOut(1);
+        Assert.NotNull(peeled);
+        Assert.Equal(1, peeled!.StackSize);
+        Assert.Equal(1, sink.StackSize);
+
+        Assert.True(ItemAffixes.TryGetQuality(peeled, out ItemAffixEntry peeledGrade));
+        Assert.True(ItemAffixes.TryGetQuality(sink.Itemstack, out ItemAffixEntry remainGrade));
+        HashSet<string> langs = new(StringComparer.OrdinalIgnoreCase)
+        {
+            peeledGrade.LangKey,
+            remainGrade.LangKey
+        };
+        Assert.Contains(niceGrade.LangKey, langs);
+        Assert.Contains(superiorGrade.LangKey, langs);
+        Assert.NotEqual(peeledGrade.LangKey, remainGrade.LangKey);
+
+        HashSet<float> satiety = new()
+        {
+            CraftAttributeMods.GetFactor(peeled, SatietyAttributeMutator.KeyName),
+            CraftAttributeMods.GetFactor(sink.Itemstack, SatietyAttributeMutator.KeyName)
+        };
+        HashSet<float> freshness = new()
+        {
+            CraftAttributeMods.GetFactor(peeled, FreshnessAttributeMutator.KeyName),
+            CraftAttributeMods.GetFactor(sink.Itemstack, FreshnessAttributeMutator.KeyName)
+        };
+        HashSet<float> hungerDelay = new()
+        {
+            CraftAttributeMods.GetFactor(peeled, HungerDelayAttributeMutator.KeyName),
+            CraftAttributeMods.GetFactor(sink.Itemstack, HungerDelayAttributeMutator.KeyName)
+        };
+        Assert.Contains(1.2f, satiety);
+        Assert.Contains(1.45f, satiety);
+        Assert.Contains(1.3f, freshness);
+        Assert.Contains(1.4f, freshness);
+        Assert.Contains(1.1f, hungerDelay);
+        Assert.Contains(1.25f, hungerDelay);
     }
 
     [AtlasScenario]
@@ -867,6 +990,22 @@ public class CookQualityScenarios : AtlasScenarioBase
             $"{label} hungerDelay factor should be stamped.");
     }
 
+    static void AssertNoCookQuality(ItemStack stack, string label)
+    {
+        Assert.False(
+            ItemAffixes.TryGetQuality(stack, out _),
+            $"{label} should not carry a quality grade.");
+        Assert.True(
+            Math.Abs(CraftAttributeMods.GetFactor(stack, FreshnessAttributeMutator.KeyName) - 1f) < 0.0001f,
+            $"{label} freshness factor should be unset.");
+        Assert.True(
+            Math.Abs(CraftAttributeMods.GetFactor(stack, SatietyAttributeMutator.KeyName) - 1f) < 0.0001f,
+            $"{label} satiety factor should be unset.");
+        Assert.True(
+            Math.Abs(CraftAttributeMods.GetFactor(stack, HungerDelayAttributeMutator.KeyName) - 1f) < 0.0001f,
+            $"{label} hungerDelay factor should be unset.");
+    }
+
     static void AssertQualityCopied(ItemStack pot, ItemStack meal, string label)
     {
         Assert.True(ItemAffixes.TryGetQuality(pot, out ItemAffixEntry potGrade));
@@ -950,6 +1089,19 @@ public class CookQualityScenarios : AtlasScenarioBase
         Assert.True(progress.GrantUnlock(Skill, "nothing-wasted"));
         // Unlocks need 50; stay under the cap so the finish deed can still accrue.
         progress.SetSkillLevel(Skill, 49);
+    }
+
+    static void StampOvenUnit(
+        ItemStack stack,
+        string qualityLang,
+        float satiety,
+        float freshness,
+        float hungerDelay)
+    {
+        Assert.True(ItemAffixes.SetFront(stack, ItemAffixes.QualityCode, qualityLang, null));
+        CraftAttributeMods.SetFactor(stack, SatietyAttributeMutator.KeyName, satiety);
+        CraftAttributeMods.SetFactor(stack, FreshnessAttributeMutator.KeyName, freshness);
+        CraftAttributeMods.SetFactor(stack, HungerDelayAttributeMutator.KeyName, hungerDelay);
     }
 
     static float TotalCookingXp(IPlayer player)

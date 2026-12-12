@@ -32,6 +32,8 @@ public static class CraftAttributeMutatorAccept
         return wearable.GetProtectionModifiers(new DummySlot(stack)) != null;
     }
 
+    public const string MealCollectionId = "meal";
+
     /// <summary>
     /// Cooked pot / meal hosts may store a freshness factor before serve rematerializes hours.
     /// </summary>
@@ -51,6 +53,25 @@ public static class CraftAttributeMutatorAccept
         return path != null
             && (path.Contains("-cooked", StringComparison.OrdinalIgnoreCase)
                 || path.Contains("-meal", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// <see cref="IsCookedMealHost(ItemStack)"/> plus membership in collection <c>meal</c>
+    /// (bread and other oven foods that are not <see cref="BlockMeal"/>).
+    /// </summary>
+    public static bool IsCookedMealHost(ItemStack stack, IWorldAccessor? world) =>
+        IsCookedMealHost(stack) || InMealCollection(stack, world);
+
+    public static bool InMealCollection(ItemStack? stack, IWorldAccessor? world)
+    {
+        if (world?.Api == null)
+        {
+            return false;
+        }
+
+        string? code = EventFactBuilder.CodeOf(stack);
+        CollectionIndex? index = ProsequorModSystem.For(world.Api)?.Collections?.Index;
+        return index != null && index.Contains(MealCollectionId, code);
     }
 }
 
@@ -190,6 +211,9 @@ public sealed class SatietyAttributeMutator : ICraftAttributeMutator
     public bool Accepts(ItemStack stack) =>
         CraftAttributeMutatorAccept.IsCookedMealHost(stack);
 
+    public bool Accepts(ItemStack stack, IWorldAccessor? world) =>
+        CraftAttributeMutatorAccept.IsCookedMealHost(stack, world);
+
     public void OnStamped(ItemStack stack, float factor, float previousFactor, IWorldAccessor? world)
     {
         _ = stack;
@@ -210,6 +234,9 @@ public sealed class HungerDelayAttributeMutator : ICraftAttributeMutator
 
     public bool Accepts(ItemStack stack) =>
         CraftAttributeMutatorAccept.IsCookedMealHost(stack);
+
+    public bool Accepts(ItemStack stack, IWorldAccessor? world) =>
+        CraftAttributeMutatorAccept.IsCookedMealHost(stack, world);
 
     public void OnStamped(ItemStack stack, float factor, float previousFactor, IWorldAccessor? world)
     {

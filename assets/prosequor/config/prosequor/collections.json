@@ -125,6 +125,13 @@
     ]
   },
   {
+    "id": "oven-finished",
+    "includes": [
+      "game:pie-perfect",
+      "game:bread-*-perfect"
+    ]
+  },
+  {
     "id": "dough",
     "includes": [
       "game:dough-*"

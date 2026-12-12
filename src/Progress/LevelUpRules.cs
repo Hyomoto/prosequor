@@ -10,7 +10,8 @@ public static class LevelUpRules
     /// <summary>
     /// For each level in (beforeLevel, afterLevel], run every matching rule in priority then
     /// source-order. Returns attribute ids that received a point (one entry per successful grant).
-    /// Skill points and specialization slots come from the progression table, not these rules.
+    /// Skill points, the specialization maximum, and attribute soft-resets come from the
+    /// progression table, not these rules. Named <c>earn-attribute</c> grants remain here.
     /// </summary>
     public static IReadOnlyList<string> Apply(
         PlayerProgressState state,
@@ -45,7 +46,7 @@ public static class LevelUpRules
                     continue;
                 }
 
-                ApplyOne(state, rule, random, winners, catalog, attributeBaselines);
+                ApplyOne(state, rule, winners, catalog, attributeBaselines);
             }
         }
 
@@ -55,21 +56,19 @@ public static class LevelUpRules
     static void ApplyOne(
         PlayerProgressState state,
         LevelUpRuleDef rule,
-        Random random,
         List<string> winners,
         IReadOnlyList<string>? catalog,
         IReadOnlyDictionary<string, int>? attributeBaselines)
     {
         if (rule.Action == LevelUpActionKind.EarnAttribute)
         {
-            ApplyAttribute(state, rule, random, winners, catalog, attributeBaselines);
+            ApplyAttribute(state, rule, winners, catalog, attributeBaselines);
         }
     }
 
     static void ApplyAttribute(
         PlayerProgressState state,
         LevelUpRuleDef rule,
-        Random random,
         List<string> winners,
         IReadOnlyList<string>? catalog,
         IReadOnlyDictionary<string, int>? attributeBaselines)
@@ -81,19 +80,6 @@ public static class LevelUpRules
         }
 
         PlayerProgressState.EnsureAttributeEntries(state, ids);
-        if (string.Equals(rule.AttributeKey, LevelUpRuleDef.BucketsKey, StringComparison.OrdinalIgnoreCase))
-        {
-            for (int i = 0; i < rule.Value; i++)
-            {
-                string? winner = AttributeGrowth.TryGrow(state, random, ids, attributeBaselines);
-                if (winner != null)
-                {
-                    winners.Add(winner);
-                }
-            }
-
-            return;
-        }
 
         string attrId = rule.AttributeKey!;
         string? canonical = AttributeIds.Canonicalize(attrId, ids);

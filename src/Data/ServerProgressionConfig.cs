@@ -15,6 +15,7 @@ public static class ServerProgressionConfig
     public const string KeySkillPointsPerPlayerLevel = "skillPointsPerPlayerLevel";
     public const string KeySkillPointsPerSkillLevel = "skillPointsPerSkillLevel";
     public const string KeySpecializationLevels = "specializationLevels";
+    public const string KeyAttributeLevels = "attributeLevels";
     public const string KeyXpGain = "xpGain";
 
     public static readonly string[] OverlayKeys =
@@ -23,6 +24,7 @@ public static class ServerProgressionConfig
         KeySkillPointsPerPlayerLevel,
         KeySkillPointsPerSkillLevel,
         KeySpecializationLevels,
+        KeyAttributeLevels,
         KeyXpGain
     ];
 
@@ -106,6 +108,14 @@ public static class ServerProgressionConfig
             playerCap,
             warnings,
             out LevelSet specs);
+        JToken attributeToken = AlignLevels(
+            root,
+            KeyAttributeLevels,
+            previous.AttributeLevels,
+            selected.AttributeLevels,
+            playerCap,
+            warnings,
+            out LevelSet attributes);
         JToken xpToken = AlignFloat(
             root,
             KeyXpGain,
@@ -121,6 +131,7 @@ public static class ServerProgressionConfig
             skillPointsPerPlayerLevel: playerPoints,
             skillPointsPerSkillLevel: skillPoints,
             specializationLevels: specs,
+            attributeLevels: attributes,
             xpGain: xpGain);
 
         JObject desired = new()
@@ -130,6 +141,7 @@ public static class ServerProgressionConfig
             [KeySkillPointsPerPlayerLevel] = playerPointsToken,
             [KeySkillPointsPerSkillLevel] = skillPointsToken,
             [KeySpecializationLevels] = specsToken,
+            [KeyAttributeLevels] = attributeToken,
             [KeyXpGain] = xpToken,
             [KeyAppliedPreset] = canonicalId
         };
@@ -296,7 +308,10 @@ public static class ServerProgressionConfig
             return true;
         }
 
-        if (key is KeySkillPointsPerPlayerLevel or KeySkillPointsPerSkillLevel or KeySpecializationLevels)
+        if (key is KeySkillPointsPerPlayerLevel
+            or KeySkillPointsPerSkillLevel
+            or KeySpecializationLevels
+            or KeyAttributeLevels)
         {
             if (token.Type != JTokenType.String)
             {

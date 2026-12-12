@@ -168,7 +168,7 @@
         "nameLang": "unlock-farming-greenthumb",
         "icon": "textures/icons/farming/greenthumb.svg",
         "cost": 1,
-        "minSkillLevel": 1,
+        "minSkillLevel": 30,
         "descriptionLang": "unlockdesc-farming-greenthumb",
         "descriptionParams": [
           { "sum": [ "0.base" ], "format": "fractionPercent" },
@@ -194,7 +194,7 @@
             ]
           },
           {
-            "minSkillLevel": 20,
+            "minSkillLevel": 50,
             "effects": [
               {
                 "replicate": 0,
@@ -203,7 +203,7 @@
             ]
           },
           {
-            "minSkillLevel": 40,
+            "minSkillLevel": 70,
             "effects": [
               {
                 "replicate": 0,
@@ -212,14 +212,15 @@
             ]
           }
         ],
-        "requires": []
+        "requires": [ "farmhand" ]
       },
       {
         "id": "soil-enrichment",
         "nameLang": "unlock-farming-soil-enrichment",
         "icon": "textures/icons/farming/soil-enrichment.svg",
         "cost": 1,
-        "minSkillLevel": 10,
+        "minSkillLevel": 30,
+        "layout": { "layerOffset": 0 },
         "descriptionLang": "unlockdesc-farming-soil-enrichment",
         "descriptionParams": [
           { "sum": [ "0.base" ], "format": "fractionPercent" }
@@ -236,7 +237,7 @@
             ]
           },
           {
-            "minSkillLevel": 30,
+            "minSkillLevel": 50,
             "effects": [
               {
                 "replicate": 0,
@@ -245,7 +246,7 @@
             ]
           },
           {
-            "minSkillLevel": 50,
+            "minSkillLevel": 70,
             "effects": [
               {
                 "replicate": 0,
@@ -254,7 +255,7 @@
             ]
           }
         ],
-        "requires": []
+        "requires": [ "farmhand" ]
       },
       {
         "id": "fruit-picker",
@@ -372,14 +373,14 @@
             ]
           }
         ],
-        "requires": [ "soil-enrichment", "greenthumb" ]
+        "requires": [ "fieldexpertise" ]
       },
       {
         "id": "edaphologist",
         "nameLang": "unlock-farming-edaphologist",
         "icon": "textures/icons/farming/edaphologist.svg",
         "cost": 1,
-        "minSkillLevel": 20,
+        "minSkillLevel": 40,
         "descriptionLang": "unlockdesc-farming-edaphologist",
         "descriptionParams": [
           { "sum": [ "0.maxFertility" ] }
@@ -400,7 +401,7 @@
             ]
           },
           {
-            "minSkillLevel": 40,
+            "minSkillLevel": 60,
             "effects": [
               {
                 "replicate": 0,
@@ -492,7 +493,7 @@
         "nameLang": "unlock-farming-fieldexpertise",
         "icon": "textures/icons/farming/fieldexpertise.svg",
         "cost": 1,
-        "minSkillLevel": 50,
+        "minSkillLevel": 1,
         "descriptionLang": "unlockdesc-farming-fieldexpertise",
         "tiers": [
           {
@@ -514,7 +515,7 @@
             ]
           },
           {
-            "minSkillLevel": 80,
+            "minSkillLevel": 40,
             "descriptionLang": "unlockdesc-farming-fieldexpertise-t2",
             "effects": [
               {
@@ -528,7 +529,7 @@
             ]
           }
         ],
-        "requires": [ "farmhand" ]
+        "requires": []
       }
     ]
   }
