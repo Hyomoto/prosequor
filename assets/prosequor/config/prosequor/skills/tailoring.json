@@ -500,7 +500,7 @@
         "nameLang": "unlock-tailoring-clothingproficiency",
         "icon": "textures/icons/tailoring/clothing-proficiency.svg",
         "cost": 1,
-        "minSkillLevel": 10,
+        "minSkillLevel": 30,
         "descriptionLang": "unlockdesc-tailoring-clothingproficiency",
         "descriptionParams": [
           { "table": "0.table", "end": "min", "format": "qualityPercent" },
@@ -528,7 +528,7 @@
             ]
           },
           {
-            "minSkillLevel": 30,
+            "minSkillLevel": 40,
             "effects": [
               {
                 "replicate": 0,
@@ -554,7 +554,7 @@
         "nameLang": "unlock-tailoring-armorrepair",
         "icon": "textures/icons/tailoring/armor-repair.svg",
         "cost": 1,
-        "minSkillLevel": 15,
+        "minSkillLevel": 35,
         "descriptionLang": "unlockdesc-tailoring-armorrepair",
         "descriptionParams": [
           { "sum": [ "0.perSkillLevel" ], "format": "fractionPercent" },
@@ -579,7 +579,7 @@
             ]
           },
           {
-            "minSkillLevel": 30,
+            "minSkillLevel": 50,
             "effects": [
               {
                 "replicate": 0,
@@ -588,7 +588,7 @@
             ]
           },
           {
-            "minSkillLevel": 50,
+            "minSkillLevel": 65,
             "effects": [
               {
                 "replicate": 0,
@@ -604,7 +604,7 @@
         "nameLang": "unlock-tailoring-armorproficiency",
         "icon": "textures/icons/tailoring/armor-proficiency.svg",
         "cost": 1,
-        "minSkillLevel": 20,
+        "minSkillLevel": 35,
         "descriptionLang": "unlockdesc-tailoring-armorproficiency",
         "descriptionParams": [
           { "table": "0.table", "end": "min", "format": "qualityPercent" },
@@ -632,7 +632,7 @@
             ]
           },
           {
-            "minSkillLevel": 40,
+            "minSkillLevel": 50,
             "effects": [
               {
                 "replicate": 0,
@@ -641,7 +641,7 @@
             ]
           },
           {
-            "minSkillLevel": 60,
+            "minSkillLevel": 65,
             "effects": [
               {
                 "replicate": 0,
