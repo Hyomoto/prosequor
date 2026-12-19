@@ -218,6 +218,7 @@ public sealed class ActivityWatchService
                 Target = stamp.Target,
                 Mount = stamp.Mount,
                 Ground = stamp.Ground,
+                Weight = stamp.Weight,
                 Tokens = tokens
             });
         }
@@ -292,7 +293,7 @@ public sealed class ActivityWatchService
                     continue;
                 }
 
-                float raw = winner.Rate * dt;
+                float raw = winner.Rate * dt * Math.Max(0f, fact.Weight);
                 if (raw <= 0f)
                 {
                     continue;
@@ -339,6 +340,7 @@ public sealed class ActivityWatchService
         lastSampleTotalHours.Remove(playerUid);
         lastMotionPosByPlayer.TryRemove(playerUid, out _);
         Effort.Forget(playerUid);
+        AnimalAlertService.ForgetPlayer(playerUid);
         collectXp.Discard(playerUid);
     }
 }

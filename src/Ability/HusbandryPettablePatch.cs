@@ -103,8 +103,8 @@ public static class HusbandryPettablePatch
     }
 
     /// <summary>
-    /// Returns false to block new AI tasks while whispering-pet is active on a low-gen animal.
-    /// High-gen animals keep vanilla's own handler; we return true so we do not fight it.
+    /// Returns false to block new AI tasks while petting is active and either effective
+    /// generation meets <c>minGeneration</c> or Animal Whisperer allows the interaction.
     /// </summary>
     static bool ShouldAllowAiTask(EntityBehaviorPettable self)
     {
@@ -120,10 +120,10 @@ public static class HusbandryPettablePatch
         }
 
         PetState state = States.GetOrCreateValue(self);
-        int generation = self.entity.WatchedAttributes.GetInt("generation", 0);
+        int generation = AnimalGeneration.Effective(self.entity);
         if (generation >= state.MinGeneration)
         {
-            return true;
+            return false;
         }
 
         IPlayer? player = state.LastPettingPlayer;

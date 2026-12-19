@@ -289,6 +289,7 @@ public class ProsequorModSystem : ModSystem
         Effort.RegisterPoll(Effort.PollIdFishing, EffortFishingEmitter.TryPoll);
         Effort.RegisterPoll(Effort.PollIdFoot, EffortFootEmitter.TryPoll);
         Effort.RegisterPoll(Effort.PollIdTemporalDrain, EffortTemporalDrainEmitter.TryPoll);
+        Effort.RegisterPoll(Effort.PollIdAcclimating, EffortAcclimationEmitter.TryPoll);
 
         // World items/blocks exist by GameReady; expand collection membership then.
         api.Event.ServerRunPhase(EnumServerRunPhase.GameReady, () =>
@@ -543,6 +544,7 @@ public class ProsequorModSystem : ModSystem
             Effort.UnregisterPoll(Effort.PollIdFishing);
             Effort.UnregisterPoll(Effort.PollIdFoot);
             Effort.UnregisterPoll(Effort.PollIdTemporalDrain);
+            Effort.UnregisterPoll(Effort.PollIdAcclimating);
         }
 
         blockBreakXpAdapter = null;

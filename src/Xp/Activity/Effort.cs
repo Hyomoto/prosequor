@@ -15,7 +15,8 @@ public readonly record struct EffortPollResult(
     string? Target = null,
     string? Mount = null,
     string? Ground = null,
-    string? Channel = null);
+    string? Channel = null,
+    float Weight = 1f);
 
 /// <summary>
 /// Push-based effort stamps. Natural sites call <see cref="Emit"/>; continuous states without a
@@ -30,6 +31,7 @@ public static class Effort
     public const string PollIdFishing = "prosequor:fishing";
     public const string PollIdFoot = "prosequor:foot";
     public const string PollIdTemporalDrain = "prosequor:temporal-drain";
+    public const string PollIdAcclimating = "prosequor:acclimating";
 
     /// <summary>How long a stamp stays fresh (game seconds).</summary>
     public const double FreshWindowGameSeconds = 1.0;
@@ -78,9 +80,10 @@ public static class Effort
         string? target = null,
         string? mount = null,
         string? ground = null,
-        string? channel = null)
+        string? channel = null,
+        float weight = 1f)
     {
-        if (player?.PlayerUID == null || tokens == null || tokens.Count == 0)
+        if (player?.PlayerUID == null || tokens == null || tokens.Count == 0 || weight <= 0f)
         {
             return;
         }
@@ -94,11 +97,19 @@ public static class Effort
             target,
             mount,
             ground,
-            hours);
+            hours,
+            weight);
     }
 
     public static void Emit(IPlayer player, EffortPollResult sample) =>
-        Emit(player, sample.Tokens, sample.Target, sample.Mount, sample.Ground, sample.Channel);
+        Emit(
+            player,
+            sample.Tokens,
+            sample.Target,
+            sample.Mount,
+            sample.Ground,
+            sample.Channel,
+            sample.Weight);
 
     /// <summary>
     /// Register a watcher poll for continuous effort without a natural emit site.
@@ -200,9 +211,10 @@ public sealed class EffortStampStore
         string? target,
         string? mount,
         string? ground,
-        double totalHours)
+        double totalHours,
+        float weight = 1f)
     {
-        if (string.IsNullOrWhiteSpace(playerUid) || string.IsNullOrWhiteSpace(channel))
+        if (string.IsNullOrWhiteSpace(playerUid) || string.IsNullOrWhiteSpace(channel) || weight <= 0f)
         {
             return;
         }
@@ -230,7 +242,8 @@ public sealed class EffortStampStore
             string.IsNullOrWhiteSpace(target) ? null : target.Trim(),
             string.IsNullOrWhiteSpace(mount) ? null : mount.Trim(),
             string.IsNullOrWhiteSpace(ground) ? null : ground.Trim(),
-            totalHours);
+            totalHours,
+            weight);
     }
 
     public IReadOnlyList<EffortStamp> GetFresh(string playerUid, double nowTotalHours)
@@ -272,4 +285,5 @@ public readonly record struct EffortStamp(
     string? Target,
     string? Mount,
     string? Ground,
-    double TotalHours);
+    double TotalHours,
+    float Weight = 1f);

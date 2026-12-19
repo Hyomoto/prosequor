@@ -37,6 +37,13 @@ public static class AnimalAlertService
     static readonly ConditionalWeakTable<Entity, AnimalAlertState> States = new();
     static readonly List<Entity> Tracked = new();
     static readonly HashSet<long> TrackedIds = new();
+    static readonly Dictionary<string, CreatureDiet?> DietCache = new(StringComparer.OrdinalIgnoreCase);
+    static readonly Dictionary<string, (ItemStack Stack, long LastHeldMs)> LastHeldByPlayer = new(StringComparer.Ordinal);
+    static readonly Dictionary<string, (long TickGen, long UpdatedMs, float Weight, string? Target)> AcclimationByPlayer = new(StringComparer.Ordinal);
+    static long acclimationTickGen;
+
+    /// <summary>Max real-time age (ms) for an acclimation sample to be read by the effort poll.</summary>
+    public const long AcclimationFreshMs = 1000;
 
     static readonly FieldInfo FleeSeekingRangeField =
         AccessTools.Field(typeof(AiTaskFleeEntity), "seekingRange");
@@ -215,6 +222,51 @@ public static class AnimalAlertService
     {
         Tracked.Clear();
         TrackedIds.Clear();
+        DietCache.Clear();
+        LastHeldByPlayer.Clear();
+        AcclimationByPlayer.Clear();
+        acclimationTickGen = 0;
+    }
+
+    public static void ForgetPlayer(string? playerUid)
+    {
+        if (string.IsNullOrEmpty(playerUid))
+        {
+            return;
+        }
+
+        LastHeldByPlayer.Remove(playerUid);
+        AcclimationByPlayer.Remove(playerUid);
+    }
+
+    /// <summary>
+    /// Returns the best acclimation XP weight recorded for <paramref name="player"/> if fresh.
+    /// </summary>
+    public static bool TryGetAcclimationSample(
+        IPlayer? player,
+        long nowMs,
+        out float weight,
+        out string? target)
+    {
+        weight = 0f;
+        target = null;
+        if (player?.PlayerUID == null
+            || !AcclimationByPlayer.TryGetValue(
+                player.PlayerUID,
+                out (long TickGen, long UpdatedMs, float Weight, string? Target) sample))
+        {
+            return false;
+        }
+
+        long ageMs = nowMs - sample.UpdatedMs;
+        if (ageMs < 0 || ageMs > AcclimationFreshMs || sample.Weight <= 0f)
+        {
+            return false;
+        }
+
+        weight = sample.Weight;
+        target = sample.Target;
+        return true;
     }
 
     /// <summary>
@@ -241,6 +293,7 @@ public static class AnimalAlertService
 
     public static void Tick(float dt)
     {
+        acclimationTickGen++;
         if (Tracked.Count == 0)
         {
             return;
@@ -531,7 +584,9 @@ public static class AnimalAlertService
                     playerRange,
                     moving,
                     sneak,
-                    sprint);
+                    sprint,
+                    out float genFear,
+                    out float ordinary);
                 if (haveCurrent && ep.EntityId == state.AlertTargetEntityId)
                 {
                     currentTargetRaw = raw;
@@ -542,6 +597,27 @@ public static class AnimalAlertService
                     bestRaw = raw;
                     bestId = ep.EntityId;
                     bestBand = band;
+                }
+
+                if (entity.Alive
+                    && !state.Committed
+                    && state.TamingGenerations > 0f
+                    && dist <= AnimalAlertMath.AcclimationOuterDistance
+                    && genFear > 0f
+                    && ordinary > 0f
+                    && !IsMountedOn(ep, entity)
+                    && !IsCommittedToAggression(entity, state))
+                {
+                    float closeness = AnimalAlertMath.AcclimationCloseness(dist);
+                    float fraction = AnimalAlertMath.AcclimationFraction(genFear, closeness);
+                    if (fraction > 0f)
+                    {
+                        RecordAcclimationSample(
+                            player.PlayerUID,
+                            fraction,
+                            entity.Code?.ToString(),
+                            entity.World.ElapsedMilliseconds);
+                    }
                 }
             }
         }
@@ -740,8 +816,12 @@ public static class AnimalAlertService
         float senseRange,
         bool moving,
         bool sneak,
-        bool sprint)
+        bool sprint,
+        out float genFear,
+        out float ordinary)
     {
+        genFear = 0f;
+        ordinary = 0f;
         float proximity = AnimalAlertMath.Proximity(distance, senseRange);
         if (proximity <= 0f)
         {
@@ -766,14 +846,14 @@ public static class AnimalAlertService
             }
         }
 
-        int generation = animal.WatchedAttributes.GetInt("generation", 0);
+        int generation = AnimalGeneration.Effective(animal);
         JsonObject? attrs = animal.Properties?.Attributes;
         if (attrs != null && attrs.IsTrue("tamed"))
         {
             generation += 10;
         }
 
-        float genFear = AnimalAlertMath.GenerationFear(generation, state.TamingGenerations);
+        genFear = AnimalAlertMath.GenerationFear(generation, state.TamingGenerations);
         int friendliness = HusbandryFriendliness.Get(animal);
         float fleeMult = HusbandryFriendliness.MultFromPercent(
             AnimalBehaviorStation.ResolveFleeFearMultiplierPercent(player, animal));
@@ -782,20 +862,121 @@ public static class AnimalAlertService
         float fleeChanceReduction = AnimalBehaviorStation.ResolveFleeChanceReduction(player, animal);
         bool favorite = HusbandryFriendliness.TryGetFavoriteSeraph(animal, out string? fav)
             && string.Equals(fav, player.PlayerUID, StringComparison.Ordinal);
-        float ordinary = AnimalAlertMath.OrdinaryScale(
-            genFear,
+        ordinary = AnimalAlertMath.OrdinaryScale(
+            generationFear: 1f,
             friendliness,
             fleeMult,
             broodMult,
             fleeChanceReduction,
             favorite);
 
-        return AnimalAlertMath.Threat(
+        float baseThreat = AnimalAlertMath.Threat(
             proximity,
             movement,
             detectability,
             ordinary,
             sprint && moving);
+        float foodScale = ResolveFoodLureScale(animal, player, ep);
+        return AnimalAlertMath.ApplyPostAcuteScale(baseThreat, genFear, foodScale);
+    }
+
+    static float ResolveFoodLureScale(Entity animal, IPlayer player, EntityPlayer ep)
+    {
+        CreatureDiet? diet = GetCachedDiet(animal);
+        if (diet == null)
+        {
+            return 1f;
+        }
+
+        long nowMs = animal.World?.ElapsedMilliseconds ?? 0L;
+        ItemStack? held = player.InventoryManager?.ActiveHotbarSlot?.Itemstack
+            ?? ep.RightHandItemSlot?.Itemstack;
+        if (held != null)
+        {
+            LastHeldByPlayer[player.PlayerUID] = (held, nowMs);
+            return diet.Matches(held) ? AnimalAlertMath.FoodLureThreatScale : 1f;
+        }
+
+        if (LastHeldByPlayer.TryGetValue(
+                player.PlayerUID,
+                out (ItemStack Stack, long LastHeldMs) last))
+        {
+            long ageMs = nowMs - last.LastHeldMs;
+            if (ageMs >= 0
+                && ageMs <= AnimalAlertMath.FoodLureLingerMs
+                && diet.Matches(last.Stack))
+            {
+                return AnimalAlertMath.FoodLureThreatScale;
+            }
+        }
+
+        return 1f;
+    }
+
+    static CreatureDiet? GetCachedDiet(Entity animal)
+    {
+        string? code = animal.Code?.ToString();
+        if (string.IsNullOrEmpty(code))
+        {
+            return null;
+        }
+
+        if (DietCache.TryGetValue(code, out CreatureDiet? cached))
+        {
+            return cached;
+        }
+
+        CreatureDiet? diet = animal.Properties?.Attributes?["creatureDiet"].AsObject<CreatureDiet>();
+        DietCache[code] = diet;
+        return diet;
+    }
+
+    static void RecordAcclimationSample(string playerUid, float weight, string? target, long nowMs)
+    {
+        if (string.IsNullOrEmpty(playerUid) || weight <= 0f)
+        {
+            return;
+        }
+
+        long gen = acclimationTickGen;
+        if (AcclimationByPlayer.TryGetValue(
+                playerUid,
+                out (long TickGen, long UpdatedMs, float Weight, string? Target) existing)
+            && existing.TickGen == gen
+            && existing.Weight >= weight)
+        {
+            return;
+        }
+
+        AcclimationByPlayer[playerUid] = (gen, nowMs, weight, target);
+    }
+
+    static bool IsMountedOn(EntityPlayer ep, Entity animal) =>
+        ep.MountedOn?.Entity != null && ep.MountedOn.Entity.EntityId == animal.EntityId;
+
+    static bool IsCommittedToAggression(Entity entity, AnimalAlertState state)
+    {
+        string[]? emotions = state.AggressionEmotions;
+        if (emotions == null || emotions.Length == 0)
+        {
+            return false;
+        }
+
+        EntityBehaviorEmotionStates? emo = entity.GetBehavior<EntityBehaviorEmotionStates>();
+        if (emo == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < emotions.Length; i++)
+        {
+            if (emo.IsInEmotionState(emotions[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     static void BroadcastHerdAlarm(Entity source, AnimalAlertState sourceState, Entity threatTarget)
@@ -834,6 +1015,7 @@ public static class AnimalAlertService
         float insta = 0f;
         bool ungatedFlee = false;
         bool ungatedHunt = false;
+        HashSet<string>? aggressionEmotions = null;
 
         foreach (IAiTask task in manager.AllTasks)
         {
@@ -869,16 +1051,30 @@ public static class AnimalAlertService
 
                     break;
                 case AiTaskSeekEntity seek:
-                    if (TaskCanTargetPlayer(seek) && !EmotionGates(seek))
+                    if (TaskCanTargetPlayer(seek))
                     {
-                        ungatedHunt = true;
+                        if (!EmotionGates(seek))
+                        {
+                            ungatedHunt = true;
+                        }
+                        else
+                        {
+                            CollectEmotionGates(seek, ref aggressionEmotions);
+                        }
                     }
 
                     break;
                 case AiTaskMeleeAttack melee:
-                    if (TaskCanTargetPlayer(melee) && !EmotionGates(melee))
+                    if (TaskCanTargetPlayer(melee))
                     {
-                        ungatedHunt = true;
+                        if (!EmotionGates(melee))
+                        {
+                            ungatedHunt = true;
+                        }
+                        else
+                        {
+                            CollectEmotionGates(melee, ref aggressionEmotions);
+                        }
                     }
 
                     break;
@@ -891,15 +1087,35 @@ public static class AnimalAlertService
         state.CharacteristicRange = Math.Max(AnimalAlertMath.MinCharacteristicRange, resolvedRange);
         state.TamingGenerations = taming;
         state.InstaFleeOnDamageChance = insta;
+        state.AggressionEmotions = aggressionEmotions != null && aggressionEmotions.Count > 0
+            ? new List<string>(aggressionEmotions).ToArray()
+            : null;
         // Passive prey only. An ungated player seek or melee means this creature
         // hunts the seraph (drifters, wolves) and must keep vanilla AI.
         state.SensesPlayers = ungatedFlee && !ungatedHunt;
     }
 
-    static bool EmotionGates(IAiTask task)
+    static readonly FieldInfo WhenInEmotionStatesField =
+        AccessTools.Field(typeof(AiTaskBase), "WhenInEmotionStates");
+
+    static bool EmotionGates(IAiTask task) =>
+        WhenInEmotionStatesField?.GetValue(task) is string[] emotions && emotions.Length > 0;
+
+    static void CollectEmotionGates(IAiTask task, ref HashSet<string>? into)
     {
-        FieldInfo whenField = AccessTools.Field(typeof(AiTaskBase), "WhenInEmotionStates");
-        return whenField?.GetValue(task) is string[] emotions && emotions.Length > 0;
+        if (WhenInEmotionStatesField?.GetValue(task) is not string[] emotions || emotions.Length == 0)
+        {
+            return;
+        }
+
+        into ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < emotions.Length; i++)
+        {
+            if (!string.IsNullOrWhiteSpace(emotions[i]))
+            {
+                into.Add(emotions[i]);
+            }
+        }
     }
 
     static EmotionState? FindAlarmHerdState(Entity entity)

@@ -68,7 +68,6 @@
         "cost": 1,
         "minSkillLevel": 1,
         "descriptionLang": "unlockdesc-forestry-seasoned-logger",
-        "layout": { "columnBias": "left" },
         "descriptionParams": [
           { "sum": [ "0.base" ], "format": "fractionPercent" },
           { "sum": [ "0.perSkillLevel" ], "format": "fractionPercent" },
@@ -120,7 +119,6 @@
         "cost": 1,
         "minSkillLevel": 1,
         "descriptionLang": "unlockdesc-forestry-axe-care",
-        "layout": { "columnBias": "right" },
         "descriptionParams": [
           { "sum": [ "0.chance.base" ], "format": "fractionPercent" },
           { "sum": [ "0.chance.perSkillLevel" ], "format": "fractionPercent" },

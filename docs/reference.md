@@ -407,6 +407,7 @@ Known roles: `caller` (`held` is a legacy alias), `target`, `drop`, `last-craft`
 | `@trough`      | Trough feed                      |
 | `@crop`        | Crop pilfer feed                 |
 | `@loose`       | Loose-item feed                  |
+| `@handfed`     | Hand feed (player-initiated)     |
 
 
 
@@ -425,6 +426,7 @@ Known roles: `caller` (`held` is a legacy alias), `target`, `drop`, `last-craft`
 | `moving`                              | In motion                              |
 | `sprinting` / `swimming` / `sneaking` | Locomotion                             |
 | `temporal-drain`                      | Temporal stability drain               |
+| `acclimating`                         | Near an unspooked husbandry animal     |
 
 
 Custom bare tokens (no `:`) are allowed on effort facts.
@@ -451,7 +453,7 @@ Custom bare tokens (no `:`) are allowed on effort facts.
 | `quenched`                                | Quench stats were applied. The target is the item                                                                        |
 | `tempered`                                | Temper stats were applied. The target is the item                                                                        |
 | `saddle-break` / `saddle-tame`            | Riding progress                                                                                                          |
-| `fed-animal`                              | Animal ate (legacy alias `trough-eaten`)                                                                                 |
+| `fed-animal`                              | Animal ate, or was hand-fed (caller `@handfed`) (legacy alias `trough-eaten`)                                            |
 | `milked`                                  | Successful milking                                                                                                       |
 | `friendly`                                | Friendliness score > 5 at emit                                                                                           |
 | `aged-up`                                 | Juvenile became adult                                                                                                    |

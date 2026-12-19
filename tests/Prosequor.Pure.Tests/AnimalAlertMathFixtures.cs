@@ -17,6 +17,8 @@ public static class AnimalAlertMathFixtures
         VerifyTargetSwitchHysteresis();
         VerifyOrdinaryVersusAcute();
         VerifyHerdAlarmFloor();
+        VerifyPostAcuteGenerationAndFoodScale();
+        VerifyAcclimationClosenessAndFraction();
     }
 
     static void VerifyProximityCurve()
@@ -259,6 +261,72 @@ public static class AnimalAlertMathFixtures
             || AnimalAlertMath.MayBroadcastHerd(committedNow: false, wasCommitted: false, propagatedHerd: false))
         {
             Assert.Fail("[prosequor] Alert herd/damage floor / no-rebroadcast failed.");
+        }
+    }
+
+    static void VerifyPostAcuteGenerationAndFoodScale()
+    {
+        float sprintThreat = AnimalAlertMath.Threat(
+            proximity: 1.4f,
+            movementDisturbance: AnimalAlertMath.MovementSprint,
+            detectability: 1.25f,
+            ordinaryScale: 1f,
+            sprint: true);
+
+        // Generation fear 0 yields 0 even at sprint proximity.
+        float tameSprint = AnimalAlertMath.ApplyPostAcuteScale(sprintThreat, generationFear: 0f);
+        if (Math.Abs(tameSprint) > 0.0001f)
+        {
+            Assert.Fail(string.Format(
+                "[prosequor] Post-acute generationFear=0 should yield 0. got={0}.",
+                tameSprint));
+        }
+
+        // Generation fear 1 leaves threat unchanged.
+        float wildSprint = AnimalAlertMath.ApplyPostAcuteScale(sprintThreat, generationFear: 1f);
+        if (Math.Abs(wildSprint - sprintThreat) > 0.0001f)
+        {
+            Assert.Fail(string.Format(
+                "[prosequor] Post-acute generationFear=1 should be identity. got={0} want={1}.",
+                wildSprint,
+                sprintThreat));
+        }
+
+        // Food lure halves threat.
+        float lured = AnimalAlertMath.ApplyPostAcuteScale(
+            sprintThreat,
+            generationFear: 1f,
+            foodScale: AnimalAlertMath.FoodLureThreatScale);
+        if (Math.Abs(lured - sprintThreat * 0.5f) > 0.0001f)
+        {
+            Assert.Fail(string.Format(
+                "[prosequor] Post-acute food lure scale failed. got={0} want={1}.",
+                lured,
+                sprintThreat * 0.5f));
+        }
+    }
+
+    static void VerifyAcclimationClosenessAndFraction()
+    {
+        if (Math.Abs(AnimalAlertMath.AcclimationCloseness(25f)) > 0.0001f
+            || Math.Abs(AnimalAlertMath.AcclimationCloseness(20f)) > 0.0001f
+            || Math.Abs(AnimalAlertMath.AcclimationCloseness(15f) - 0.125f) > 0.0001f
+            || Math.Abs(AnimalAlertMath.AcclimationCloseness(10f) - 0.25f) > 0.0001f
+            || Math.Abs(AnimalAlertMath.AcclimationCloseness(7f) - 0.625f) > 0.0001f
+            || Math.Abs(AnimalAlertMath.AcclimationCloseness(4f) - 1f) > 0.0001f
+            || Math.Abs(AnimalAlertMath.AcclimationCloseness(0f) - 1f) > 0.0001f)
+        {
+            Assert.Fail("[prosequor] Acclimation closeness curve anchors failed.");
+        }
+
+        float frac = AnimalAlertMath.AcclimationFraction(wildness: 0.6f, closeness: 0.25f);
+        if (Math.Abs(frac - 0.15f) > 0.0001f
+            || Math.Abs(AnimalAlertMath.AcclimationFraction(0f, 1f)) > 0.0001f
+            || Math.Abs(AnimalAlertMath.AcclimationFraction(1f, 1f) - 1f) > 0.0001f)
+        {
+            Assert.Fail(string.Format(
+                "[prosequor] Acclimation fraction product failed. got={0} want=0.15.",
+                frac));
         }
     }
 }

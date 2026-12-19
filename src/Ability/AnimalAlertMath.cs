@@ -61,6 +61,18 @@ public static class AnimalAlertMath
     /// </summary>
     public const float ProximityPeak = 1.5f;
 
+    /// <summary>Threat multiplier while holding (or briefly after dropping) a diet-matching food.</summary>
+    public const float FoodLureThreatScale = 0.5f;
+
+    /// <summary>Real-time linger after a matching food stack leaves the hand (ms).</summary>
+    public const long FoodLureLingerMs = 4000;
+
+    /// <summary>Acclimation XP closeness curve anchors (blocks).</summary>
+    public const float AcclimationOuterDistance = 20f;
+    public const float AcclimationMidDistance = 10f;
+    public const float AcclimationInnerDistance = 4f;
+    public const float AcclimationMidCloseness = 0.25f;
+
     /// <summary>Incoming below this is treated as zero for decay (noise floor).</summary>
     public const float IncomingEpsilon = 0.01f;
 
@@ -235,6 +247,51 @@ public static class AnimalAlertMath
         // Uncapped above 1: skittish animals can rise/commit faster than "full" emission.
         return Math.Max(0f, threat);
     }
+
+    /// <summary>
+    /// Applies generation fear and food-lure scaling once after the acute blend so tame animals
+    /// emit 0 threat even at sprint proximity and held preferred food cuts total threat.
+    /// </summary>
+    public static float ApplyPostAcuteScale(
+        float threat,
+        float generationFear,
+        float foodScale = 1f) =>
+        Math.Max(0f, threat * Math.Max(0f, generationFear) * Math.Max(0f, foodScale));
+
+    /// <summary>
+    /// Acclimation closeness weight in 0..1: 0 at ≥20 blocks, 0.25 at 10 blocks, 1 at ≤4 blocks,
+    /// linear between anchors.
+    /// </summary>
+    public static float AcclimationCloseness(float distance)
+    {
+        if (distance >= AcclimationOuterDistance)
+        {
+            return 0f;
+        }
+
+        if (distance <= AcclimationInnerDistance)
+        {
+            return 1f;
+        }
+
+        if (distance >= AcclimationMidDistance)
+        {
+            return AcclimationMidCloseness
+                * (AcclimationOuterDistance - distance)
+                / (AcclimationOuterDistance - AcclimationMidDistance);
+        }
+
+        return AcclimationMidCloseness
+            + (1f - AcclimationMidCloseness)
+                * (AcclimationMidDistance - distance)
+                / (AcclimationMidDistance - AcclimationInnerDistance);
+    }
+
+    /// <summary>
+    /// Acclimation XP weight in 0..1: <c>wildness * closeness</c>.
+    /// </summary>
+    public static float AcclimationFraction(float wildness, float closeness) =>
+        GameMath.Clamp(wildness, 0f, 1f) * GameMath.Clamp(closeness, 0f, 1f);
 
     public static float Integrate(float alert, float threat, float dt)
     {

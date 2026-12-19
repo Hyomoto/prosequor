@@ -8,6 +8,14 @@
   "icon": "textures/icons/animal-husbandry-skill.svg",
   "xpRules": [
     {
+      "id": "prosequor:acclimate-animal",
+      "rate": 0.01,
+      "when": {
+        "activity": "prosequor:effort",
+        "tags": ["acclimating"]
+      }
+    },
+    {
       "id": "prosequor:feed-animal",
       "amount": 0.25,
       "payee": "contributor",

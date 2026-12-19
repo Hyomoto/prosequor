@@ -242,6 +242,87 @@ public class HarmonyTranspileBindTests
                 && Equals(code.operand, SkepBeeSpawnPatch.BeemobSpawnChanceField));
     }
 
+    [Fact]
+    [Trait("Layer", "Harmony")]
+    [Trait("Kind", "TranspileBind")]
+    public void AnimalGeneration_Should_RewriteWatchedGenerationReads()
+    {
+        MethodInfo effective = AccessTools.Method(
+            typeof(AnimalGeneration),
+            nameof(AnimalGeneration.Effective));
+        Assert.NotNull(effective);
+
+        (Type type, string methodName, int wantHits)[] targets =
+        [
+            (typeof(AiTaskBaseTargetable), nameof(AiTaskBaseTargetable.GetOwnGeneration), 1),
+            (typeof(AiTaskBaseR), "GetOwnGeneration", 1),
+            (typeof(AiTaskBase), "PreconditionsSatisfied", 2),
+            (typeof(AiTaskBaseR), "PreconditionsSatisficed", 2),
+            (typeof(AiTaskFollowLeadHolder), nameof(AiTaskFollowLeadHolder.ShouldExecute), 1),
+            (typeof(EntityBehaviorRopeTieable), nameof(EntityBehaviorRopeTieable.CanAttach), 1),
+            (typeof(EntityRideableSeat), nameof(EntityRideableSeat.CanMount), 1),
+            (typeof(ItemCleaver), "Bhaa_OnBeginHitEntity", 1),
+            (typeof(EntityBehaviorMilkable), nameof(EntityBehaviorMilkable.TryBeginMilking), 1),
+            (typeof(EntityBehaviorMilkable), nameof(EntityBehaviorMilkable.GetInfoText), 1),
+            (typeof(EntityBehaviorEmotionStates), "tryActivateState", 1),
+        ];
+
+        foreach ((Type type, string methodName, int wantHits) in targets)
+        {
+            MethodInfo method = AccessTools.DeclaredMethod(type, methodName);
+            Assert.NotNull(method);
+
+            List<CodeInstruction> patched =
+            [
+                .. AnimalGenerationPatches.TranspileWatchedGenerationGetInt(
+                    PatchProcessor.GetOriginalInstructions(method),
+                    $"{type.Name}.{methodName}",
+                    wantHits)
+            ];
+
+            AssertContainsCall(patched, effective, expectedCalls: wantHits);
+        }
+    }
+
+    [Fact]
+    [Trait("Layer", "Harmony")]
+    [Trait("Kind", "TranspileBind")]
+    public void AnimalGeneration_Should_RewriteMeleeAttackRFullyTamed()
+    {
+        MethodInfo method = AccessTools.DeclaredMethod(
+            typeof(AiTaskMeleeAttackR),
+            "IsTargetableEntity");
+        Assert.NotNull(method);
+
+        FieldInfo field = AccessTools.Field(typeof(AiTaskMeleeAttackR), "fullyTamed");
+        MethodInfo helper = AccessTools.Method(
+            typeof(AnimalGenerationPatches),
+            nameof(AnimalGenerationPatches.IsAtLeast));
+        Assert.NotNull(field);
+        Assert.NotNull(helper);
+
+        List<CodeInstruction> patched =
+        [
+            .. AnimalGenerationPatches.TranspileMeleeAttackRFullyTamed(
+                PatchProcessor.GetOriginalInstructions(method))
+        ];
+
+        AssertContainsCall(patched, helper, expectedCalls: 1);
+        Assert.DoesNotContain(
+            patched,
+            code => code.opcode == OpCodes.Ldfld && Equals(code.operand, field));
+    }
+
+    [Fact]
+    public void IdleStopRange_ComputeIdleStopRange_Should_ScaleByGenerationFear()
+    {
+        Assert.Equal(6f, HusbandryFearAmplifierPatch.ComputeIdleStopRange(6f, 0, 10f, emotionGated: false), 4);
+        Assert.Equal(3f, HusbandryFearAmplifierPatch.ComputeIdleStopRange(6f, 5, 10f, emotionGated: false), 4);
+        Assert.Equal(0f, HusbandryFearAmplifierPatch.ComputeIdleStopRange(6f, 10, 10f, emotionGated: false), 4);
+        Assert.Equal(6f, HusbandryFearAmplifierPatch.ComputeIdleStopRange(6f, 10, 10f, emotionGated: true), 4);
+        Assert.Equal(6f, HusbandryFearAmplifierPatch.ComputeIdleStopRange(6f, 5, 0f, emotionGated: false), 4);
+    }
+
     static void AssertContainsCall(List<CodeInstruction> instructions, MethodInfo helper, int expectedCalls)
     {
         int calls = 0;

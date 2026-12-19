@@ -16,7 +16,8 @@ public enum EffortToken
     Sprinting,
     Swimming,
     Sneaking,
-    TemporalDrain
+    TemporalDrain,
+    Acclimating
 }
 
 /// <summary>String forms for <see cref="EffortToken"/> (JSON <c>when.tags</c> / fact tokens).</summary>
@@ -33,6 +34,7 @@ public static class EffortTokenTags
     public const string Swimming = "swimming";
     public const string Sneaking = "sneaking";
     public const string TemporalDrain = "temporal-drain";
+    public const string Acclimating = "acclimating";
 
     public static string ToTag(this EffortToken token) => token switch
     {
@@ -47,6 +49,7 @@ public static class EffortTokenTags
         EffortToken.Swimming => Swimming,
         EffortToken.Sneaking => Sneaking,
         EffortToken.TemporalDrain => TemporalDrain,
+        EffortToken.Acclimating => Acclimating,
         _ => token.ToString().ToLowerInvariant()
     };
 
@@ -122,6 +125,12 @@ public static class EffortTokenTags
         if (t.Equals(TemporalDrain, StringComparison.OrdinalIgnoreCase))
         {
             token = EffortToken.TemporalDrain;
+            return true;
+        }
+
+        if (t.Equals(Acclimating, StringComparison.OrdinalIgnoreCase))
+        {
+            token = EffortToken.Acclimating;
             return true;
         }
 

@@ -172,7 +172,7 @@ public sealed class AnimalWeightCatalog
 
     public static bool CanCleaverSlaughter(Entity? entity) =>
         entity?.WatchedAttributes != null
-        && CanCleaverSlaughter(entity.WatchedAttributes.GetInt("generation"));
+        && CanCleaverSlaughter(Prosequor.Ability.AnimalGeneration.Effective(entity));
 
     public static bool IsAnimal(Entity? entity) =>
         entity is EntityAgent

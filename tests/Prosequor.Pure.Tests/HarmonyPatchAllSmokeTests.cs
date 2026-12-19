@@ -1195,6 +1195,78 @@ public class HarmonyPatchAllSmokeTests
     [Fact]
     [Trait("Layer", "Harmony")]
     [Trait("Kind", "PatchAll")]
+    public void PatchAll_Should_IncludeAnimalGenerationPatches_And_ExcludeStoredGenerationReads()
+    {
+        Assembly mod = typeof(ProsequorModSystem).Assembly;
+        string harmonyId = $"{ProsequorModSystem.ModId}.test.animalgen.{Guid.NewGuid():N}";
+        Harmony harmony = new(harmonyId);
+
+        try
+        {
+            harmony.PatchAll(mod);
+
+            MethodInfo?[] transpiled =
+            [
+                AccessTools.DeclaredMethod(typeof(AiTaskBaseTargetable), nameof(AiTaskBaseTargetable.GetOwnGeneration)),
+                AccessTools.DeclaredMethod(typeof(AiTaskBaseR), "GetOwnGeneration"),
+                AccessTools.DeclaredMethod(typeof(AiTaskBase), "PreconditionsSatisfied"),
+                AccessTools.DeclaredMethod(typeof(AiTaskBaseR), "PreconditionsSatisficed"),
+                AccessTools.DeclaredMethod(typeof(AiTaskFollowLeadHolder), nameof(AiTaskFollowLeadHolder.ShouldExecute)),
+                AccessTools.DeclaredMethod(typeof(EntityBehaviorRopeTieable), nameof(EntityBehaviorRopeTieable.CanAttach)),
+                AccessTools.DeclaredMethod(typeof(EntityRideableSeat), nameof(EntityRideableSeat.CanMount)),
+                AccessTools.DeclaredMethod(typeof(ItemCleaver), "Bhaa_OnBeginHitEntity"),
+                AccessTools.DeclaredMethod(typeof(EntityBehaviorMilkable), nameof(EntityBehaviorMilkable.TryBeginMilking)),
+                AccessTools.DeclaredMethod(typeof(EntityBehaviorMilkable), nameof(EntityBehaviorMilkable.GetInfoText)),
+                AccessTools.DeclaredMethod(typeof(EntityBehaviorEmotionStates), "tryActivateState"),
+                AccessTools.DeclaredMethod(typeof(AiTaskMeleeAttackR), "IsTargetableEntity"),
+            ];
+
+            foreach (MethodInfo? method in transpiled)
+            {
+                Assert.NotNull(method);
+                Patches? info = Harmony.GetPatchInfo(method);
+                Assert.NotNull(info);
+                Assert.Contains(info!.Transpilers, p => p.owner == harmonyId);
+            }
+
+            MethodInfo? catchable = AccessTools.DeclaredMethod(
+                typeof(BlockBehaviorCreatureContainer),
+                "IsCatchableAtThisGeneration");
+            Assert.NotNull(catchable);
+            Patches? catchableInfo = Harmony.GetPatchInfo(catchable);
+            Assert.NotNull(catchableInfo);
+            Assert.Contains(catchableInfo!.Prefixes, p => p.owner == harmonyId);
+
+            MethodInfo?[] excluded =
+            [
+                AccessTools.DeclaredMethod(typeof(EntityBehaviorMultiply), "GiveBirth"),
+                AccessTools.DeclaredMethod(typeof(EntityBehaviorGrow), "BecomeAdult"),
+                AccessTools.DeclaredMethod(typeof(AiTaskSeekBlockAndLay), "MakeEggItem"),
+                AccessTools.DeclaredMethod(typeof(AiTaskSeekBlockAndLayR), "MakeEggItem"),
+                AccessTools.DeclaredMethod(typeof(EntityBehaviorHealth), nameof(EntityBehaviorHealth.IsHealable)),
+                AccessTools.DeclaredMethod(typeof(ItemPoultice), nameof(ItemPoultice.CanHeal)),
+                AccessTools.DeclaredMethod(typeof(Entity), nameof(Entity.GetInfoText)),
+            ];
+
+            foreach (MethodInfo? method in excluded)
+            {
+                Assert.NotNull(method);
+                Patches? info = Harmony.GetPatchInfo(method);
+                if (info != null)
+                {
+                    Assert.DoesNotContain(info.Transpilers, p => p.owner == harmonyId);
+                }
+            }
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmonyId);
+        }
+    }
+
+    [Fact]
+    [Trait("Layer", "Harmony")]
+    [Trait("Kind", "PatchAll")]
     public void TryPatch_WhenKnapsterMissing_ShouldNotThrow()
     {
         string harmonyId = $"{ProsequorModSystem.ModId}.test.knapsteroptional.{Guid.NewGuid():N}";

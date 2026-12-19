@@ -26,7 +26,7 @@ public static class ProgressCommands
     {
         api.ChatCommands
             .Create("prosequor")
-            .WithDescription("Prosequor progress debug (show / clear / emptybuckets / setlevel / addxp / points / addbucket / setattr / unlock / revoke / setfriendliness / addfriendliness / pedigree"
+            .WithDescription("Prosequor progress debug (show / clear / emptybuckets / setlevel / addxp / points / addbucket / setattr / unlock / revoke / setfriendliness / addfriendliness / feedstatus / handfeed / pedigree"
 #if DEBUG
                 + " / satiety / finishbarrel / skillhint / fingerprint / reproharvest"
 #endif
@@ -111,6 +111,18 @@ public static class ProgressCommands
                     api.ChatCommands.Parsers.OptionalInt("amount", 1),
                     api.ChatCommands.Parsers.OptionalLong("entityId"))
                 .HandleWith(args => OnAddFriendliness(api, args))
+            .EndSubCommand()
+            .BeginSubCommand("feedstatus")
+                .WithDescription("Show the player-feed timer, vanilla eat gate, and saturation on the looked-at entity (or entity id)")
+                .WithArgs(api.ChatCommands.Parsers.OptionalLong("entityId"))
+                .HandleWith(args => OnFeedStatus(api, args))
+            .EndSubCommand()
+            .BeginSubCommand("handfeed")
+                .WithDescription("Hand-feed the looked-at entity (or entity id) with the held stack via the real feed path; sets the feed timer to cooldownHours (default 24). Does not consume the stack.")
+                .WithArgs(
+                    api.ChatCommands.Parsers.OptionalDouble("cooldownHours", 24),
+                    api.ChatCommands.Parsers.OptionalLong("entityId"))
+                .HandleWith(args => OnHandFeed(api, args))
             .EndSubCommand()
             .BeginSubCommand("pedigree")
                 .WithDescription("Dump pedigree on the held item, or the looked-at entity/block when the hand is empty")
@@ -555,6 +567,46 @@ public static class ProgressCommands
 
         return TextCommandResult.Success(
             $"Added {amount} friendliness on {entity.Code} ({entity.EntityId}): {before} → {after} ({favoriteNote}{ready}).");
+    }
+
+    static TextCommandResult OnFeedStatus(ICoreServerAPI api, TextCommandCallingArgs args)
+    {
+        if (!TryResolveLookedAtEntity(api, args, entityIdIndex: 0, out Entity entity, out string? err))
+        {
+            return TextCommandResult.Error(err ?? "Look at an entity, or pass entityId.");
+        }
+
+        return TextCommandResult.Success($"{entity.Code} ({entity.EntityId}): {DescribeFeedState(api, entity)}.");
+    }
+
+    static TextCommandResult OnHandFeed(ICoreServerAPI api, TextCommandCallingArgs args)
+    {
+        double cooldownHours = args[0] is double parsed ? parsed : 24;
+        if (cooldownHours < 0)
+        {
+            return TextCommandResult.Error("cooldownHours must be 0 or greater.");
+        }
+
+        if (!TryResolveLookedAtEntity(api, args, entityIdIndex: 1, out Entity entity, out string? err))
+        {
+            return TextCommandResult.Error(err ?? "Look at an entity, or pass entityId.");
+        }
+
+        ItemStack? food = args.Caller.Player?.InventoryManager?.ActiveHotbarSlot?.Itemstack;
+        HandFeedResult result = AnimalHandFeed.TryFeed(entity, args.Caller.Player, food, cooldownHours);
+        string foodNote = food == null ? "empty hand" : food.Collectible.Code.ToString();
+        return TextCommandResult.Success(
+            $"Hand-fed {entity.Code} ({entity.EntityId}) with {foodNote}: {result} ({DescribeFeedState(api, entity)}).");
+    }
+
+    static string DescribeFeedState(ICoreServerAPI api, Entity entity)
+    {
+        string ready = AnimalFeedTimer.TryGetReadyAt(entity, out double readyAt)
+            ? $"readyAt={FormatReadyAt(api, readyAt)}"
+            : "readyAt=none";
+        float saturation = entity.WatchedAttributes.GetTreeAttribute("hunger")?.GetFloat("saturation", 0) ?? 0;
+        return $"canFeed={AnimalFeedTimer.CanFeed(entity)}, {ready}, vanillaWouldEat={AnimalHandFeed.VanillaWouldEat(entity)}, "
+            + $"saturation={saturation.ToString("0.##", CultureInfo.InvariantCulture)}";
     }
 
     static string FormatFavorite(ICoreServerAPI api, string? uid) =>
