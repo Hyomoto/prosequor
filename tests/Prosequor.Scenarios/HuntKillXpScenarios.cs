@@ -80,6 +80,67 @@ public class ButcheringBoneArrowHuntScenarios : HuntKillXpFixture
     }
 }
 
+public class HuntingProjectileScenarios : HuntKillXpFixture
+{
+    [AtlasScenario(FreshWorld = true, TimeoutMs = 180_000)]
+    [Trait("Layer", "Action")]
+    [Trait("Kind", "Hunting")]
+    public async Task BowRelease_Should_ApplyFlightRecoveryAndFocusOnce()
+    {
+        IPlayer player = await JoinWithFocusShot("HuntBowLaunch");
+        ItemSlot bow = Hold(player, RequireBow(World.Api.World));
+        Item arrow = RequireArrow(World.Api.World, "game:arrow-flint");
+        Give(player, arrow, hotbarIndex: 1, count: 1);
+        EntityProjectile quick = Release<EntityProjectile>(player, bow, 1f);
+
+        // Fix the quality roll so the launch test is independent of crafting RNG.
+        ItemStack quality = Give(player, arrow, hotbarIndex: 1, count: 1);
+        CraftAttributeMods.SetFactor(quality, FlightAttributeMutator.KeyName, 1.2f);
+        EntityProjectile focused = Release<EntityProjectile>(player, bow, 5f);
+
+        // Nice Shot I reduces flint's 25% break chance by five points on both draws.
+        Assert.Equal(0.80f, quick.DropOnImpactChance, 4);
+        Assert.Equal(0.80f, focused.DropOnImpactChance, 4);
+        Assert.Equal(quick.Pos.Motion.Length() * 1.2, focused.Pos.Motion.Length(), 4);
+        Assert.Equal(quick.Damage * 1.4f, focused.Damage, 4);
+    }
+
+    [AtlasScenario(FreshWorld = true, TimeoutMs = 180_000)]
+    [Trait("Layer", "Action")]
+    [Trait("Kind", "Hunting")]
+    public async Task SlingRelease_Should_ApplyOnlyFocusAndLeaveHandThrowsUnchanged()
+    {
+        IPlayer player = await JoinWithFocusShot("HuntSlingLaunch");
+        ItemSlot sling = Hold(player, Assert.IsType<ItemSling>(World.Api.World.GetItem(new AssetLocation("game:sling"))));
+        Item stone = Assert.IsType<ItemStone>(World.Api.World.GetItem(new AssetLocation("game:stone-granite")));
+        Give(player, stone, hotbarIndex: 1, count: 2);
+        EntityThrownStone quick = Release<EntityThrownStone>(player, sling, 1f);
+        EntityThrownStone focused = Release<EntityThrownStone>(player, sling, 5f);
+        Assert.Equal(quick.Damage * 1.4f, focused.Damage, 4);
+        Assert.Equal(0f, ((IProjectile)focused).DropOnImpactChance);
+
+        EntityThrownItem thrown = Release<EntityThrownItem>(player, Hold(player, stone), 5f);
+        Assert.Equal(1f, thrown.Damage);
+        Assert.Equal(0.5f, thrown.DropOnImpactChance);
+    }
+
+    async Task<IPlayer> JoinWithFocusShot(string name)
+    {
+        IPlayer player = await JoinHunter(name);
+        IPlayerProgress? progress = ProsequorModSystem.GetProgress(player);
+        Assert.NotNull(progress);
+        progress.SetPlayerLevel(50);
+        progress.SetSkillLevel(Skill, 40);
+        progress.AddUnlockPoints(20);
+        foreach (string node in new[] { "stalker", "tracker", "fletcher", "nice-shot", "hunter", "bowyer", "focus-shot" })
+        {
+            Assert.True(progress.GrantUnlock(Skill, node), $"Could not grant {node}.");
+        }
+
+        return player;
+    }
+}
+
 public abstract class HuntKillXpFixture : AtlasScenarioBase
 {
     protected const string Skill = "hunting";
@@ -107,11 +168,7 @@ public abstract class HuntKillXpFixture : AtlasScenarioBase
 
         string loadedArrow = arrow.Code.ToString();
         string? entityCode = arrow.Attributes?["arrowEntityCode"].AsString();
-        HashSet<long> existing = EntityIdsNear(player.Entity.Pos.XYZ, 16f);
-        ((EntityAgent)player.Entity).Attributes.SetInt("aimingCancel", 0);
-        bow.OnHeldInteractStop(1f, bowSlot, (EntityAgent)player.Entity, null, null);
-
-        EntityProjectile shot = RequireNewProjectile(player.Entity.Pos.XYZ, existing);
+        EntityProjectile shot = Release<EntityProjectile>(player, bowSlot, 1f);
         string shotArrow = shot.ProjectileStack?.Collectible?.Code?.ToString() ?? "";
         Assert.True(
             shot.FiredBy?.EntityId == player.Entity.EntityId,
@@ -283,21 +340,15 @@ public abstract class HuntKillXpFixture : AtlasScenarioBase
         return ids;
     }
 
-    EntityProjectile RequireNewProjectile(Vec3d origin, HashSet<long> existing)
+    protected T Release<T>(IPlayer player, ItemSlot slot, float seconds) where T : Entity, IProjectile
     {
-        EntityProjectile? shot = null;
-        foreach (Entity entity in World.Api.World.GetEntitiesAround(origin, 16f, 8f, entity => entity is EntityProjectile))
-        {
-            if (existing.Contains(entity.EntityId))
-            {
-                continue;
-            }
-
-            shot = (EntityProjectile)entity;
-        }
-
-        Assert.NotNull(shot);
-        return shot!;
+        Vec3d origin = player.Entity.Pos.XYZ;
+        HashSet<long> existing = EntityIdsNear(origin, 16f);
+        player.Entity.Attributes.SetInt("aimingCancel", 0);
+        Assert.NotNull(slot.Itemstack);
+        slot.Itemstack.Collectible.OnHeldInteractStop(seconds, slot, player.Entity, null, null);
+        return Assert.Single(World.Api.World.GetEntitiesAround(origin, 16f, 8f,
+            entity => entity is T && !existing.Contains(entity.EntityId)).OfType<T>());
     }
 
     protected static ItemSlot Hold(IPlayer player, Item bow)
@@ -313,7 +364,7 @@ public abstract class HuntKillXpFixture : AtlasScenarioBase
         return slot;
     }
 
-    static void Give(IPlayer player, Item item, int hotbarIndex, int count)
+    protected static ItemStack Give(IPlayer player, Item item, int hotbarIndex, int count)
     {
         IInventory hotbar = player.InventoryManager.GetHotbarInventory();
         ItemSlot? slot = hotbar[hotbarIndex];
@@ -321,6 +372,7 @@ public abstract class HuntKillXpFixture : AtlasScenarioBase
         Assert.IsNotType<ItemSlotCreative>(slot);
         slot.Itemstack = new ItemStack(item, count);
         slot.MarkDirty();
+        return slot.Itemstack;
     }
 
     protected static Item RequireBow(IWorldAccessor world)
@@ -343,7 +395,7 @@ public abstract class HuntKillXpFixture : AtlasScenarioBase
         throw new InvalidOperationException();
     }
 
-    static Item RequireArrow(IWorldAccessor world, string? code)
+    protected static Item RequireArrow(IWorldAccessor world, string? code)
     {
         string preferredCode = string.IsNullOrEmpty(code) ? "game:arrow-flint" : code;
         Item? preferred = world.GetItem(new AssetLocation(preferredCode));

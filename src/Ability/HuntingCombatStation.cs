@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Prosequor.Ability.Hooks;
@@ -16,57 +17,54 @@ namespace Prosequor.Ability;
 /// </summary>
 public static class HuntingProjectileStation
 {
-    public static void ApplyLaunchFolds(EntityProjectileBase projectile, EntityAgent? byEntity, ref double speed)
+    public static void ApplyLaunchFolds(Entity entity)
     {
-        if (projectile == null || byEntity?.World?.Side != EnumAppSide.Server)
+        if (entity.World?.Side != EnumAppSide.Server
+            || entity is not IProjectile projectile
+            || projectile.FiredBy is not EntityPlayer shooter
+            || shooter.Player is not { } player)
         {
             return;
         }
 
-        if (byEntity is not EntityPlayer ep || ep.Player == null)
-        {
-            return;
-        }
-
-        ItemStack? arrow = projectile.ProjectileStack;
-        if (arrow != null)
+        // Use the same arrow check as Fletcher crafting. Sling stones only get Focus Shot.
+        if (projectile.ProjectileStack is { } arrow
+            && AbilityBootstrap.AttributeMutators.Accepts(arrow, FlightAttributeMutator.KeyName))
         {
             float flight = CraftAttributeMods.GetFactor(arrow, FlightAttributeMutator.KeyName);
             if (flight > 1.0001f)
             {
-                speed *= flight;
+                // At PreInitialize the bow has already assigned the launch velocity.
+                entity.Pos.Motion.Mul(flight);
             }
 
             float breakChance = 1f - Math.Clamp(projectile.DropOnImpactChance, 0f, 1f);
-            float nextBreak = PlayerInteractionStation.ResolveArrowBreakChance(ep.Player, breakChance);
+            float nextBreak = PlayerInteractionStation.ResolveArrowBreakChance(player, breakChance);
             projectile.DropOnImpactChance = 1f - Math.Clamp(nextBreak, 0f, 1f);
         }
 
         if (ItemBowFocusShotPatch.TryRead(out float drawnSeconds)
-            && IsRangedWeapon(projectile, byEntity))
+            && IsRangedWeapon(projectile, shooter))
         {
             projectile.Damage = FocusShot.ScaleDamage(
                 projectile.Damage,
                 drawnSeconds,
-                PlayerInteractionStation.ResolveFocusShotHoldSeconds(ep.Player),
-                PlayerInteractionStation.ResolveFocusShotDamageFactor(ep.Player));
+                PlayerInteractionStation.ResolveFocusShotHoldSeconds(player),
+                PlayerInteractionStation.ResolveFocusShotDamageFactor(player));
         }
     }
 
-    static bool IsRangedWeapon(EntityProjectileBase projectile, EntityAgent byEntity)
+    static bool IsRangedWeapon(IProjectile projectile, EntityPlayer holder)
     {
-        ItemStack? weapon = projectile.WeaponStack;
-        if (weapon == null && byEntity is EntityPlayer holder)
-        {
-            weapon = holder.RightHandItemSlot?.Itemstack ?? holder.LeftHandItemSlot?.Itemstack;
-        }
-
-        return RangedAccAttributeMutator.InRangedWeapons(weapon, projectile.World ?? byEntity.World);
+        ItemStack? weapon = projectile.WeaponStack
+            ?? holder.RightHandItemSlot?.Itemstack
+            ?? holder.LeftHandItemSlot?.Itemstack;
+        return RangedAccAttributeMutator.InRangedWeapons(weapon, holder.World);
     }
 }
 
 /// <summary>
-/// Focus Shot: a bow draw that lasts at least the owned hold multiplies that arrow's damage.
+/// A bow or sling held for the required duration gets the Focus Shot damage multiplier.
 /// </summary>
 public static class FocusShot
 {
@@ -134,19 +132,28 @@ public static class ItemSlingFocusShotPatch
     public static void Postfix() => ItemBowFocusShotPatch.Clear();
 }
 
-/// <summary>Harmony adapters for projectile launch folds.</summary>
+/// <summary>
+/// Bows skip SpawnProjectile. Both bows and slings call their projectile's explicit
+/// IProjectile.PreInitialize after setting motion and before spawning it in the world.
+/// </summary>
+[HarmonyPatch]
 public static class HuntingProjectilePatches
 {
-    [HarmonyPatch(typeof(EntityProjectileBase), nameof(EntityProjectileBase.SpawnProjectile))]
-    public static class EntityProjectileSpawnProjectilePatch
+    [HarmonyTargetMethods]
+    static IEnumerable<MethodBase> TargetMethods()
     {
-        [HarmonyPrefix]
-        public static void Prefix(
-            EntityProjectileBase __instance,
-            EntityAgent byEntity,
-            ref double speed) =>
-            HuntingProjectileStation.ApplyLaunchFolds(__instance, byEntity, ref speed);
+        foreach (Type type in new[] { typeof(EntityProjectile), typeof(EntityThrownStone) })
+        {
+            var map = type.GetInterfaceMap(typeof(IProjectile));
+            int index = Array.FindIndex(map.InterfaceMethods,
+                method => method.Name == nameof(IProjectile.PreInitialize));
+            yield return map.TargetMethods[index];
+        }
     }
+
+    [HarmonyPrefix]
+    static void Prefix(Entity __instance) =>
+        HuntingProjectileStation.ApplyLaunchFolds(__instance);
 }
 
 /// <summary>
