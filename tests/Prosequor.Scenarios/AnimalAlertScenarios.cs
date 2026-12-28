@@ -2,6 +2,7 @@ using System.Reflection;
 using Atlas.Api;
 using Atlas.XUnit;
 using Prosequor.Ability;
+using Prosequor.Player;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
@@ -349,6 +350,55 @@ public class AnimalAlertScenarios : AtlasScenarioBase
             threat.ShouldExecute(),
             "A second check must still flee without integrating or rolling again.");
         await World.Ticks(1);
+    }
+
+    [AtlasScenario(FreshWorld = true)]
+    [Trait("Layer", "Action")]
+    [Trait("Kind", "AnimalAlert")]
+    public async Task Heartseeker_Should_BoostCalmPreyButNotPredatorsOrPreyAtThreshold()
+    {
+        AnimalAlertService.ClearTrackingForTests();
+        ITestPlayer joined = await World.JoinPlayer("AlertHunter");
+        IPlayerProgress? progress = ProsequorModSystem.GetProgress(joined.Player);
+        Assert.NotNull(progress);
+        progress.SetPlayerLevel(50);
+        progress.SetSkillLevel("hunting", 40);
+        progress.AddUnlockPoints(20);
+        foreach (string node in new[] { "stalker", "tracker", "fletcher", "nice-shot", "hunter", "animal-sense", "heartseeker" })
+        {
+            Assert.True(progress.GrantUnlock("hunting", node), $"Could not grant {node}.");
+        }
+
+        DamageSource hit = new()
+        {
+            Source = EnumDamageSource.Player,
+            SourceEntity = joined.Player.Entity,
+            Type = EnumDamageType.PiercingAttack
+        };
+        float DamageAgainst(Entity target)
+        {
+            float damage = 10f;
+            HeartseekerStation.TryApply(hit, target, ref damage);
+            return damage;
+        }
+
+        // A calm hare and a predator both lack overlay values. Only the hare has a prey meter.
+        Entity hare = SpawnHareNear(joined);
+        EnsureTracked(hare);
+        Assert.True(AnimalAlertService.TryGet(hare, out AnimalAlertState state) && state.SensesPlayers);
+        Assert.False(AnimalAlertService.TryReadOverlay(hare, out _, out _, out _, out _));
+        Assert.Equal(11.5f, DamageAgainst(hare), precision: 4);
+
+        state.CurrentThreat = 0.19f;
+        AnimalAlertService.SyncWatched(hare, state);
+        Assert.Equal(11.5f, DamageAgainst(hare), precision: 4);
+        state.CurrentThreat = 0.20f;
+        AnimalAlertService.SyncWatched(hare, state);
+        Assert.Equal(10f, DamageAgainst(hare));
+
+        Entity wolf = World.SpawnEntity("game:wolf-eurasian-adult-male", joined.Position.AddCopy(4, 0, 0));
+        EnsureTracked(wolf);
+        Assert.Equal(10f, DamageAgainst(wolf));
     }
 
     /// <summary>
