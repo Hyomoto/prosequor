@@ -221,6 +221,14 @@ public static class HusbandryMeleeFearPatch
             wantHits: 2);
 }
 
+[HarmonyPatch(typeof(AiTaskSeekEntity), "getSeekRange")]
+public static class HusbandrySeekRangePatch
+{
+    [HarmonyPostfix]
+    public static void Postfix(AiTaskSeekEntity __instance, ref float __result) =>
+        __result = PlayerInteractionStation.AdjustUnprovokedSeekRange(__instance, __result);
+}
+
 [HarmonyPatch(typeof(AiTaskIdle), MethodType.Constructor, typeof(EntityAgent), typeof(JsonObject), typeof(JsonObject))]
 public static class HusbandryIdleConfigPatch
 {

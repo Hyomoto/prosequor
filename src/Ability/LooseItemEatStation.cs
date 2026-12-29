@@ -1,4 +1,3 @@
-using System;
 using Vintagestory.API.Common.Entities;
 
 namespace Prosequor.Ability;
@@ -10,16 +9,16 @@ namespace Prosequor.Ability;
 public static class LooseItemEatStation
 {
     /// <summary>
-    /// Blank <paramref name="dropperUid"/> returns false without rolling.
-    /// Otherwise the same 5% roll, cooldown, and favorite refresh as crop pilfer.
+    /// Blank <paramref name="dropperUid"/> returns false without adding.
+    /// Otherwise every meal adds 1, same as crop pilfer, and skips the petting wait.
     /// </summary>
-    public static bool TryGainFriendliness(Entity? animal, string? dropperUid, Random? rand = null)
+    public static bool TryGainFriendliness(Entity? animal, string? dropperUid)
     {
         if (string.IsNullOrWhiteSpace(dropperUid))
         {
             return false;
         }
 
-        return CropEatStation.TryGainFriendliness(animal, dropperUid.Trim(), rand);
+        return CropEatStation.TryGainFriendliness(animal, dropperUid.Trim());
     }
 }

@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Prosequor.Ability.Hooks;
 using Prosequor.Player;
@@ -222,16 +221,9 @@ public static class HeartseekerStation
     }
 }
 
-/// <summary>Notes the last player who baited / set a trap for trapped XP payee.</summary>
+/// <summary>Notes the last player who baited a trap for trapped XP payee.</summary>
 public static class AnimalTrapStarterStation
 {
-    static readonly ConditionalWeakTable<BlockEntityAnimalTrap, Box> boxes = new();
-
-    sealed class Box
-    {
-        public string? LastInteractorUid;
-    }
-
     public static void NoteInteractor(BlockEntityAnimalTrap? trap, IPlayer? player)
     {
         if (trap?.Api?.Side != EnumAppSide.Server || string.IsNullOrEmpty(player?.PlayerUID))
@@ -239,8 +231,8 @@ public static class AnimalTrapStarterStation
             return;
         }
 
-        Box box = boxes.GetOrCreateValue(trap);
-        box.LastInteractorUid = player!.PlayerUID;
+        string uid = player!.PlayerUID;
+        ProsequorBlockPedigreeStation.Mutate(trap, box => box.LastInteractorUid = uid);
     }
 
     public static string? TryResolvePayeeUid(BlockEntityAnimalTrap? trap)
@@ -256,9 +248,10 @@ public static class AnimalTrapStarterStation
             return uid.Trim();
         }
 
-        if (boxes.TryGetValue(trap, out Box? box) && !string.IsNullOrWhiteSpace(box.LastInteractorUid))
+        if (ProsequorBlockPedigreeStation.TryGetBox(trap, out ProsequorChunkPedigree.Box box)
+            && !string.IsNullOrWhiteSpace(box.LastInteractorUid))
         {
-            return box.LastInteractorUid!.Trim();
+            return box.LastInteractorUid.Trim();
         }
 
         return null;
@@ -271,8 +264,20 @@ public static class AnimalTrapAbilityPatches
     [HarmonyPatch(typeof(BlockEntityAnimalTrap), "Interact")]
     public static class AnimalTrapInteractPatch
     {
+        [HarmonyPrefix]
+        public static void Prefix(BlockEntityAnimalTrap __instance, out EnumTrapState __state) =>
+            __state = __instance.TrapState;
+
         [HarmonyPostfix]
-        public static void Postfix(BlockEntityAnimalTrap __instance, IPlayer player) =>
-            AnimalTrapStarterStation.NoteInteractor(__instance, player);
+        public static void Postfix(
+            BlockEntityAnimalTrap __instance,
+            IPlayer player,
+            EnumTrapState __state)
+        {
+            if (__state == EnumTrapState.Empty && __instance.TrapState == EnumTrapState.Ready)
+            {
+                AnimalTrapStarterStation.NoteInteractor(__instance, player);
+            }
+        }
     }
 }

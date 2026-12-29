@@ -31,7 +31,13 @@ public static class CraftMutateOutputAbilityPatches
             return;
         }
 
-        CraftGridScope.Push(CraftGridScope.CaptureIngredients(inv));
+        ItemStack? preview = null;
+        if (inv != null && inv.Count > 0)
+        {
+            preview = inv[inv.Count - 1]?.Itemstack;
+        }
+
+        CraftGridScope.Push(CraftGridScope.CaptureIngredients(inv), preview?.Clone());
 
         IPlayer? player = null;
         if (inv is InventoryBasePlayer playerInv)
@@ -123,19 +129,48 @@ public static class CraftMutateOutputAbilityPatches
 
 /// <summary>
 /// Marks craft consume for item-interaction craft verb, counts multi-craft completions, then runs refund.
+/// Refunds read a snapshot taken before this one consume. The per-take <see cref="CraftGridScope"/>
+/// snapshot spans a whole shift multi-craft, so measuring against it would count earlier crafts too.
 /// </summary>
 [HarmonyPatch(typeof(InventoryCraftingGrid), "ConsumeIngredients")]
 public static class CraftConsumeIngredientsScopePatch
 {
     [HarmonyPrefix]
-    public static void Prefix() => CraftConsumeScope.Push();
+    public static void Prefix(InventoryCraftingGrid __instance, out ConsumeRefundState? __state)
+    {
+        CraftConsumeScope.Push();
+        if (!CraftTakeScope.IsActive || __instance?.Api?.World?.Side != EnumAppSide.Server)
+        {
+            __state = null;
+            return;
+        }
+
+        ItemStack? output = null;
+        if (__instance.Count > 0)
+        {
+            output = __instance[__instance.Count - 1]?.Itemstack?.Clone();
+        }
+
+        // Vanilla moves the crafted stack off the grid before ConsumeIngredients.
+        if (output == null)
+        {
+            CraftGridScope.TryGetOutput(out output);
+            output = output?.Clone();
+        }
+
+        __state = new ConsumeRefundState
+        {
+            Ingredients = CraftGridScope.CaptureIngredients(__instance),
+            Output = output
+        };
+    }
 
     [HarmonyPostfix]
-    public static void Postfix(InventoryCraftingGrid __instance)
+    public static void Postfix(InventoryCraftingGrid __instance, ConsumeRefundState? __state)
     {
         CraftTakeScope.NoteConsume();
 
-        if (__instance?.Api?.World?.Side != EnumAppSide.Server)
+        if (__state == null || __instance?.Api?.World?.Side != EnumAppSide.Server)
         {
             return;
         }
@@ -151,9 +186,16 @@ public static class CraftConsumeIngredientsScopePatch
             return;
         }
 
-        CraftMutateOutputStation.TryRefundIngredients(player, __instance);
+        CraftMutateOutputStation.TryRefundIngredients(player, __instance, __state.Ingredients, __state.Output);
     }
 
     [HarmonyFinalizer]
     public static void Finalizer() => CraftConsumeScope.Pop();
+}
+
+/// <summary>Ingredients and crafted output captured before one <c>ConsumeIngredients</c>.</summary>
+public sealed class ConsumeRefundState
+{
+    public required ItemStack[] Ingredients { get; init; }
+    public ItemStack? Output { get; init; }
 }

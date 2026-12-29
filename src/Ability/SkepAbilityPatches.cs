@@ -224,71 +224,35 @@ public static class SkepGetDropsAbilityPatch
 }
 
 /// <summary>
-/// Skep place: remember placer on <see cref="Block.DoPlaceBlock"/>, then stamp
-/// contributor after stack capture on <see cref="Block.OnBlockPlaced"/>.
+/// Skep place: stamp the placing player on <see cref="Block.DoPlaceBlock"/>.
+/// <see cref="BlockSkep"/> is orientable, so <c>DoPlaceBlock</c> already calls
+/// <c>OnBlockPlaced</c> before this postfix runs.
 /// </summary>
+[HarmonyPatch(typeof(Block), nameof(Block.DoPlaceBlock))]
 public static class SkepPlaceContributorPatch
 {
-    [ThreadStatic]
-    static string? pendingPlacerUid;
-
-    [ThreadStatic]
-    static BlockPos? pendingPos;
-
-    [HarmonyPatch(typeof(Block), nameof(Block.DoPlaceBlock))]
-    public static class DoPlaceBlockRememberPlacer
+    [HarmonyPostfix]
+    public static void Postfix(
+        bool __result,
+        IWorldAccessor world,
+        IPlayer byPlayer,
+        BlockSelection blockSel)
     {
-        [HarmonyPostfix]
-        public static void Postfix(
-            bool __result,
-            IWorldAccessor world,
-            IPlayer byPlayer,
-            BlockSelection blockSel)
+        if (!__result
+            || world?.Side != EnumAppSide.Server
+            || byPlayer?.PlayerUID == null
+            || blockSel?.Position == null)
         {
-            pendingPlacerUid = null;
-            pendingPos = null;
-            if (!__result
-                || world?.Side != EnumAppSide.Server
-                || byPlayer?.PlayerUID == null
-                || blockSel?.Position == null)
-            {
-                return;
-            }
-
-            Block? block = world.BlockAccessor.GetBlock(blockSel.Position);
-            if (!SkepHarvestXp.IsSkepBlock(block))
-            {
-                return;
-            }
-
-            pendingPlacerUid = byPlayer.PlayerUID;
-            pendingPos = blockSel.Position.Copy();
+            return;
         }
-    }
 
-    [HarmonyPatch(typeof(Block), nameof(Block.OnBlockPlaced))]
-    public static class OnBlockPlacedAddContributor
-    {
-        [HarmonyPostfix]
-        [HarmonyPriority(Priority.Last)]
-        public static void Postfix(IWorldAccessor world, BlockPos blockPos)
+        Block? block = world.BlockAccessor.GetBlock(blockSel.Position);
+        if (!SkepHarvestXp.IsSkepBlock(block))
         {
-            string? uid = pendingPlacerUid;
-            BlockPos? expected = pendingPos;
-            pendingPlacerUid = null;
-            pendingPos = null;
-
-            if (uid == null
-                || expected == null
-                || world?.Side != EnumAppSide.Server
-                || blockPos == null
-                || !expected.Equals(blockPos))
-            {
-                return;
-            }
-
-            BlockEntity? be = world.BlockAccessor.GetBlockEntity(blockPos);
-            SkepHarvestXp.OnSkepPlaced(be, uid);
+            return;
         }
+
+        BlockEntity? be = world.BlockAccessor.GetBlockEntity(blockSel.Position);
+        SkepHarvestXp.OnSkepPlaced(be, byPlayer.PlayerUID);
     }
 }

@@ -279,7 +279,7 @@
                 "phase": "quantity",
                 "action": "prosequor:number",
                 "when": {
-                  "tags": [ "target:<leather>", "barrel" ]
+                  "tags": [ "target:<leather>", "barrel", "!input:<leather>" ]
                 },
                 "params": { "op": "scale", "base": 0.15, "perSkillLevel": 0, "cap": 0.15 }
               }

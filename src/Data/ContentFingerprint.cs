@@ -462,21 +462,25 @@ public sealed class ContentFingerprint
         List<string> parts = new(criteria.Count);
         foreach (TagCriterion criterion in criteria)
         {
-            parts.Add(criterion switch
-            {
-                TokenCriterion token => "token:" + token.Token,
-                RoleIdentityCriterion role => "role:" + role.Role.ToTag() + "=" + role.Identity,
-                RoleCollectionCriterion col =>
-                    "role:" + col.Role.ToTag() + "<" + string.Join(',',
-                        col.CollectionIds.OrderBy(id => id, StringComparer.OrdinalIgnoreCase)) + ">",
-                DamageIdentityCriterion dmg => "damage:" + dmg.Kind,
-                _ => criterion.GetType().Name
-            });
+            parts.Add(CanonicalCriterion(criterion));
         }
 
         parts.Sort(StringComparer.Ordinal);
         return string.Join(',', parts);
     }
+
+    static string CanonicalCriterion(TagCriterion criterion) => criterion switch
+    {
+        TokenCriterion token => "token:" + token.Token,
+        AbsentTokenCriterion absent => "!token:" + absent.Token,
+        RoleIdentityCriterion role => "role:" + role.Role.ToTag() + "=" + role.Identity,
+        RoleCollectionCriterion col =>
+            "role:" + col.Role.ToTag() + "<" + string.Join(',',
+                col.CollectionIds.OrderBy(id => id, StringComparer.OrdinalIgnoreCase)) + ">",
+        DamageIdentityCriterion dmg => "damage:" + dmg.Kind,
+        NegatedCriterion negated => "!" + CanonicalCriterion(negated.Inner),
+        _ => criterion.GetType().Name
+    };
 
     static string CanonicalJson(object? value) =>
         SortToken(ToCanonicalToken(value, 0)).ToString(Formatting.None);

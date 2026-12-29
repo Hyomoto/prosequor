@@ -85,7 +85,7 @@
                 "phase": "quantity",
                 "action": "prosequor:number",
                 "when": {
-                  "tags": [ "felled", "target:<wood>" ]
+                  "tags": [ "felled", "target:<wood>", "drop:<felled-drops>" ]
                 },
                 "params": { "op": "add", "base": 0.1, "perSkillLevel": 0.01, "cap": 0.2 }
               }
@@ -287,7 +287,7 @@
                 "phase": "stacks",
                 "action": "prosequor:chance",
                 "when": {
-                  "tags": [ "target:<pine>" ]
+                  "tags": [ "felled", "target:<pine>" ]
                 },
                 "params": {
                   "chance": { "percent": 2 },
@@ -412,7 +412,7 @@
                 "phase": "quantity",
                 "action": "prosequor:number",
                 "when": {
-                  "tags": [ "target:<planks>" ]
+                  "tags": [ "target:<planks>", "!input:<frame-blocks>" ]
                 },
                 "params": { "op": "scale", "base": 0.02, "perSkillLevel": 0, "cap": 0.02 }
               }

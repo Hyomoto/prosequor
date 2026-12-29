@@ -99,13 +99,17 @@ public static class AnimalAlertService
         Entity entity = taskAi.entity;
         AnimalAlertState state = GetOrCreate(entity);
         ScanTasks(entity, taskAi.TaskManager, state);
-        if (!state.SensesPlayers)
+        if (!state.SensesPlayers && !state.AcclimatesOnly)
         {
             return;
         }
 
-        RestoreLatch(entity, state);
-        EnsureThreatFlee(taskAi);
+        if (state.SensesPlayers)
+        {
+            RestoreLatch(entity, state);
+            EnsureThreatFlee(taskAi);
+        }
+
         EnsureInTrackedList(entity);
     }
 
@@ -310,14 +314,16 @@ public static class AnimalAlertService
                 continue;
             }
 
-            if (!TryGet(entity, out AnimalAlertState state) || !state.SensesPlayers)
+            if (!TryGet(entity, out AnimalAlertState state)
+                || (!state.SensesPlayers && !state.AcclimatesOnly))
             {
                 continue;
             }
 
             // Do not untrack Inactive — pathing/flee can flap Active and used to
             // permanently freeze meters (last synced threat stuck forever).
-            bool meterHot = state.Alert > 0f || state.Awake || state.Committed;
+            bool meterHot = state.SensesPlayers
+                && (state.Alert > 0f || state.Awake || state.Committed);
             if (entity.State != EnumEntityState.Active && !meterHot)
             {
                 continue;
@@ -502,8 +508,134 @@ public static class AnimalAlertService
         state.WasCommitted = state.Committed;
     }
 
+    static void SampleAcclimationOnly(Entity entity, AnimalAlertState state)
+    {
+        if (!entity.Alive || IsFleeingFromOrChasingPlayer(entity))
+        {
+            return;
+        }
+
+        IPlayer[]? players = entity.World.AllOnlinePlayers;
+        if (players == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < players.Length; i++)
+        {
+            IPlayer player = players[i];
+            if (player?.Entity is not EntityPlayer ep || !ep.Alive)
+            {
+                continue;
+            }
+
+            if (ep.Pos.Dimension != entity.Pos.Dimension)
+            {
+                continue;
+            }
+
+            EnumGameMode mode = player.WorldData.CurrentGameMode;
+            if (mode == EnumGameMode.Creative || mode == EnumGameMode.Spectator)
+            {
+                continue;
+            }
+
+            float dist = (float)entity.Pos.DistanceTo(ep.Pos);
+            if (dist > AnimalAlertMath.AcclimationOuterDistance)
+            {
+                continue;
+            }
+
+            EvaluateRawThreat(
+                entity,
+                state,
+                player,
+                ep,
+                dist,
+                state.CharacteristicRange,
+                moving: false,
+                sneak: false,
+                sprint: false,
+                out float genFear,
+                out float ordinary);
+
+            if (state.TamingGenerations > 0f
+                && genFear > 0f
+                && ordinary > 0f
+                && !IsMountedOn(ep, entity)
+                && !IsCommittedToAggression(entity, state))
+            {
+                float closeness = AnimalAlertMath.AcclimationCloseness(dist);
+                float fraction = AnimalAlertMath.AcclimationFraction(genFear, closeness);
+                if (fraction > 0f)
+                {
+                    RecordAcclimationSample(
+                        player.PlayerUID,
+                        fraction,
+                        entity.Code?.ToString(),
+                        entity.World.ElapsedMilliseconds);
+                }
+            }
+        }
+    }
+
+    static bool IsFleeingFromOrChasingPlayer(Entity entity)
+    {
+        EntityBehaviorTaskAI? taskAi = entity.GetBehavior<EntityBehaviorTaskAI>();
+        IAiTask?[]? active = taskAi?.TaskManager?.ActiveTasksBySlot;
+        if (active == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < active.Length; i++)
+        {
+            if (active[i] is not AiTaskBaseTargetable task)
+            {
+                continue;
+            }
+
+            if (task is not AiTaskFleeEntity and not AiTaskSeekEntity and not AiTaskMeleeAttack)
+            {
+                continue;
+            }
+
+            if (task.targetEntity is EntityPlayer)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    static bool HasEggLayingTask(Entity animal)
+    {
+        EntityBehaviorTaskAI? taskAi = animal?.GetBehavior<EntityBehaviorTaskAI>();
+        if (taskAi?.TaskManager == null)
+        {
+            return false;
+        }
+
+        foreach (IAiTask task in taskAi.TaskManager.AllTasks)
+        {
+            if (task is AiTaskSeekBlockAndLay or AiTaskSeekBlockAndLayR)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     static void IntegrateEntity(Entity entity, AnimalAlertState state, float dt)
     {
+        if (state.AcclimatesOnly)
+        {
+            SampleAcclimationOnly(entity, state);
+            return;
+        }
+
         if (!state.SensesPlayers)
         {
             return;
@@ -857,8 +989,10 @@ public static class AnimalAlertService
         int friendliness = HusbandryFriendliness.Get(animal);
         float fleeMult = HusbandryFriendliness.MultFromPercent(
             AnimalBehaviorStation.ResolveFleeFearMultiplierPercent(player, animal));
-        float broodMult = HusbandryFriendliness.MultFromPercent(
-            AnimalBehaviorStation.ResolveBroodMultiplierPercent(player, animal));
+        float broodMult = HasEggLayingTask(animal)
+            ? HusbandryFriendliness.MultFromPercent(
+                AnimalBehaviorStation.ResolveBroodMultiplierPercent(player, animal))
+            : 1f;
         float fleeChanceReduction = AnimalBehaviorStation.ResolveFleeChanceReduction(player, animal);
         bool favorite = HusbandryFriendliness.TryGetFavoriteSeraph(animal, out string? fav)
             && string.Equals(fav, player.PlayerUID, StringComparison.Ordinal);
@@ -1015,6 +1149,7 @@ public static class AnimalAlertService
         float insta = 0f;
         bool ungatedFlee = false;
         bool ungatedHunt = false;
+        bool ungatedHuntUncapped = false;
         HashSet<string>? aggressionEmotions = null;
 
         foreach (IAiTask task in manager.AllTasks)
@@ -1056,6 +1191,10 @@ public static class AnimalAlertService
                         if (!EmotionGates(seek))
                         {
                             ungatedHunt = true;
+                            if (!HasMaxGeneration(seek))
+                            {
+                                ungatedHuntUncapped = true;
+                            }
                         }
                         else
                         {
@@ -1070,6 +1209,10 @@ public static class AnimalAlertService
                         if (!EmotionGates(melee))
                         {
                             ungatedHunt = true;
+                            if (!HasMaxGeneration(melee))
+                            {
+                                ungatedHuntUncapped = true;
+                            }
                         }
                         else
                         {
@@ -1093,7 +1236,19 @@ public static class AnimalAlertService
         // Passive prey only. An ungated player seek or melee means this creature
         // hunts the seraph (drifters, wolves) and must keep vanilla AI.
         state.SensesPlayers = ungatedFlee && !ungatedHunt;
+        // Adult sheep and pigs charge below a generation cap. Keep vanilla AI, but
+        // still pay acclimation while they are calm.
+        state.AcclimatesOnly = !state.SensesPlayers
+            && ungatedFlee
+            && ungatedHunt
+            && !ungatedHuntUncapped;
     }
+
+    static readonly FieldInfo MaxGenerationField =
+        AccessTools.Field(typeof(AiTaskBase), "maxGeneration");
+
+    static bool HasMaxGeneration(IAiTask task) =>
+        MaxGenerationField?.GetValue(task) != null;
 
     static readonly FieldInfo WhenInEmotionStatesField =
         AccessTools.Field(typeof(AiTaskBase), "WhenInEmotionStates");

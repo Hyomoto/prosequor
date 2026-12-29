@@ -401,6 +401,14 @@
     ]
   },
   {
+    "id": "recyclable-plank-blocks",
+    "includes": [
+      "game:planks-*",
+      "game:plankslab-*",
+      "game:plankstairs-*"
+    ]
+  },
+  {
     "id": "frame-blocks",
     "includes": [
       "game:planks-*",
@@ -523,6 +531,11 @@
     "id": "fruit-tree",
     "includes": ["*:fruittree*", "*:fruit-tree*"]
   },
+  // Also filled at GameReady: everything berry bushes and fruit trees yield when harvested.
+  {
+    "id": "harvested-produce",
+    "includes": ["*:fruit-*"]
+  },
   {
     "id": "sapling",
     "includes": ["*:sapling-*"]
@@ -631,6 +644,8 @@
   { "id": "huntable-animal" },
   // Wood-material blocks and fellable wood.
   { "id": "wood" },
+  // Drops of fellable wood, excluding dropped blocks that can be felled again.
+  { "id": "felled-drops" },
   // Leaf-material blocks.
   { "id": "leaves" },
   // stone-* items, plus natural stone blocks (loose stones and prospectable rock).

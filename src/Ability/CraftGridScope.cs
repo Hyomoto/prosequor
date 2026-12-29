@@ -13,12 +13,18 @@ public static class CraftGridScope
     static ItemStack[]? ingredients;
 
     [ThreadStatic]
+    static ItemStack? output;
+
+    [ThreadStatic]
     static int depth;
 
-    public static void Push(ItemStack[] snapshot)
+    public static void Push(ItemStack[] snapshot) => Push(snapshot, crafted: null);
+
+    public static void Push(ItemStack[] snapshot, ItemStack? crafted)
     {
         depth++;
         ingredients = snapshot;
+        output = crafted;
     }
 
     public static void Pop()
@@ -28,7 +34,14 @@ public static class CraftGridScope
         {
             depth = 0;
             ingredients = null;
+            output = null;
         }
+    }
+
+    public static bool TryGetOutput(out ItemStack? crafted)
+    {
+        crafted = output;
+        return output != null;
     }
 
     public static bool TryGet(out IReadOnlyList<ItemStack> snapshot)

@@ -35,6 +35,12 @@ public static class FruitPressMutateProcessPatches
     {
         public double LitresBefore;
         public string? PlayerUid;
+
+        /// <summary>
+        /// True when the held stack is fresh fruit. Re-inserted mash already carries its litres,
+        /// including any earlier bonus, so scaling it again would compound without limit.
+        /// </summary>
+        public bool FreshFruit;
     }
 
     [HarmonyPatch(typeof(BlockEntityFruitPress), "InteractMashContainer")]
@@ -46,10 +52,14 @@ public static class FruitPressMutateProcessPatches
             IPlayer byPlayer,
             out MashFillState __state)
         {
+            ItemStack? held = byPlayer?.InventoryManager?.ActiveHotbarSlot?.Itemstack;
             __state = new MashFillState
             {
                 LitresBefore = ReadLitresLeft(__instance),
-                PlayerUid = byPlayer?.PlayerUID
+                PlayerUid = byPlayer?.PlayerUID,
+                FreshFruit = held != null
+                    && __instance?.Api?.World?.Side == EnumAppSide.Server
+                    && __instance.getJuiceableProps(held)?.LitresPerItem != null
             };
         }
 
@@ -74,6 +84,10 @@ public static class FruitPressMutateProcessPatches
             }
 
             ProsequorBlockPedigreeStation.StampSoleContributor(__instance, __state.PlayerUid);
+            if (!__state.FreshFruit)
+            {
+                return;
+            }
 
             ItemStack? juice = TryResolveJuiceStack(__instance);
             if (juice == null)

@@ -189,6 +189,7 @@ public static class BarrelMutateProcessPatches
 
             bool changed = false;
             string sealer = __state.SealerUid;
+            IReadOnlyList<string> inputs = CodesOf(__state.Before);
             for (int i = 0; i < __instance.Inventory.Count; i++)
             {
                 ItemSlot slot = __instance.Inventory[i];
@@ -201,7 +202,8 @@ public static class BarrelMutateProcessPatches
                         __instance.Api.World,
                         sealer,
                         slot,
-                        AbilityBootstrap.TokenBarrel))
+                        AbilityBootstrap.TokenBarrel,
+                        inputs))
                 {
                     changed = true;
                 }
@@ -227,6 +229,20 @@ public static class BarrelMutateProcessPatches
                 __instance.MarkDirty(true);
             }
         }
+    }
+
+    static IReadOnlyList<string> CodesOf(SlotBefore[] before)
+    {
+        List<string> codes = new(before.Length);
+        for (int i = 0; i < before.Length; i++)
+        {
+            if (!string.IsNullOrWhiteSpace(before[i].Code))
+            {
+                codes.Add(before[i].Code!);
+            }
+        }
+
+        return codes;
     }
 
     static SlotBefore[] SnapshotSlots(BlockEntityBarrel barrel)

@@ -21,7 +21,20 @@ public static class MutateProcessStation
         return TryApply(world, maker.PlayerUID, outputSlot, verb);
     }
 
-    public static bool TryApply(IWorldAccessor world, string? playerUid, ItemSlot outputSlot, string verb)
+    public static bool TryApply(IWorldAccessor world, string? playerUid, ItemSlot outputSlot, string verb) =>
+        TryApply(world, playerUid, outputSlot, verb, inputs: null);
+
+    /// <summary>
+    /// Same process fold as <see cref="TryApply(IWorldAccessor, string?, ItemSlot, string)"/>,
+    /// with ingredient codes stamped on the quantity fact. Barrel unseal passes the
+    /// codes captured before the recipe completed.
+    /// </summary>
+    internal static bool TryApply(
+        IWorldAccessor world,
+        string? playerUid,
+        ItemSlot outputSlot,
+        string verb,
+        IReadOnlyList<string>? inputs)
     {
         if (world?.Side != EnumAppSide.Server
             || string.IsNullOrWhiteSpace(playerUid)
@@ -30,7 +43,7 @@ public static class MutateProcessStation
             return false;
         }
 
-        if (!TryCreateContext(world, playerUid.Trim(), outputSlot, verb, out MutateProcessContext? context))
+        if (!TryCreateContext(world, playerUid.Trim(), outputSlot, verb, inputs, out MutateProcessContext? context))
         {
             return false;
         }
@@ -113,7 +126,7 @@ public static class MutateProcessStation
         }
 
         ItemSlot slot = new DummySlot(targetStack);
-        if (!TryCreateContext(world, playerUid.Trim(), slot, token, out MutateProcessContext? context))
+        if (!TryCreateContext(world, playerUid.Trim(), slot, token, inputs: null, out MutateProcessContext? context))
         {
             return seed;
         }
@@ -143,6 +156,7 @@ public static class MutateProcessStation
         string playerUid,
         ItemSlot outputSlot,
         string verb,
+        IReadOnlyList<string>? inputs,
         out MutateProcessContext context)
     {
         context = null!;
@@ -170,7 +184,8 @@ public static class MutateProcessStation
             held: EventFactBuilder.HeldCode(player),
             target: EventFactBuilder.CodeOf(outputSlot.Itemstack),
             lastCraft: EventFactBuilder.LastCraftCode(playerUid),
-            tokens: string.IsNullOrWhiteSpace(classToken) ? null : [classToken]);
+            tokens: string.IsNullOrWhiteSpace(classToken) ? null : [classToken],
+            inputs: inputs);
 
         context = new MutateProcessContext
         {

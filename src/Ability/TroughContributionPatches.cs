@@ -93,7 +93,7 @@ public static class TroughContributionConsumePatch
         string? uid = null;
         TroughContributionStation.TryTakeContribution(__instance, out uid);
 
-        // Before the friendliness roll so 5→6 does not invent the friendly token.
+        // Before the friendliness gain so 5→6 does not invent the friendly token.
         AnimalFeedXp.Emit(
             __instance.Api,
             entity,
@@ -102,12 +102,9 @@ public static class TroughContributionConsumePatch
             __state,
             __instance.Pos);
 
-        float chance = TroughEatStation.ResolveFriendlinessChance(__instance.Api, uid, entity);
-        if (__instance.Api.World.Rand.NextDouble() < chance)
-        {
-            // Credited meal → contributor uid; empty bag / hopper → @friendliness sentinel.
-            HusbandryFriendliness.Add(entity, uid, 1);
-        }
+        int gain = TroughEatStation.ResolveFriendlinessGain(__instance.Api, uid, entity);
+        // Credited meal → contributor uid; empty bag / hopper → @friendliness sentinel.
+        HusbandryFriendliness.Add(entity, uid, gain, respectCooldown: false);
 
         if (TroughContributionStation.CountFillPortions(__instance) <= 0)
         {

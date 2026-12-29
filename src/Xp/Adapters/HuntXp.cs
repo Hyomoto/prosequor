@@ -49,12 +49,37 @@ public static class HuntXp
             position: victim.Pos?.AsBlockPos?.Copy());
     }
 
+    public const string TrapXpPaidAttr = "prosequorTrapXpPaid";
+
+    public static bool HasTrapXpPaid(Entity? animal) =>
+        animal?.WatchedAttributes?.GetBool(TrapXpPaidAttr, defaultValue: false) == true;
+
+    public static void MarkTrapXpPaid(Entity? animal)
+    {
+        animal?.WatchedAttributes?.SetBool(TrapXpPaidAttr, true);
+    }
+
+    public static bool TrapHasCaughtCreature(BlockEntityAnimalTrap? trap)
+    {
+        if (trap == null || trap.TrapState != EnumTrapState.Trapped)
+        {
+            return false;
+        }
+
+        ItemStack? stack = trap.Inventory?[0]?.Itemstack;
+        return stack?.Attributes != null
+            && (stack.Attributes.HasAttribute("creaturecode")
+                || stack.Attributes.HasAttribute("animalSerialized"));
+    }
+
     public static void NotifyTrapped(BlockEntityAnimalTrap trap, Entity animal)
     {
         ICoreAPI? api = trap?.Api ?? animal?.World?.Api;
         if (api == null
             || api.Side != EnumAppSide.Server
             || trap == null
+            || animal == null
+            || !TrapHasCaughtCreature(trap)
             || ProsequorModSystem.For(api)?.AnimalWeight is not AnimalWeightCatalog weights
             || !weights.IsListed(animal))
         {
@@ -158,8 +183,26 @@ public static class HuntXpPatches
     [HarmonyPatch(typeof(BlockEntityAnimalTrap), "TrapAnimal")]
     public static class AnimalTrapTrapAnimalPatch
     {
+        [HarmonyPrefix]
+        public static void Prefix(Entity entity, out bool __state) =>
+            __state = HuntXp.HasTrapXpPaid(entity);
+
         [HarmonyPostfix]
-        public static void Postfix(BlockEntityAnimalTrap __instance, Entity entity) =>
+        public static void Postfix(BlockEntityAnimalTrap __instance, Entity entity, bool __state)
+        {
+            if (__state || !HuntXp.TrapHasCaughtCreature(__instance))
+            {
+                return;
+            }
+
             HuntXp.NotifyTrapped(__instance, entity);
+        }
+    }
+
+    [HarmonyPatch(typeof(BlockBehaviorCreatureContainer), nameof(BlockBehaviorCreatureContainer.CatchCreature))]
+    public static class CreatureContainerCatchCreaturePatch
+    {
+        [HarmonyPrefix]
+        public static void Prefix(Entity entity) => HuntXp.MarkTrapXpPaid(entity);
     }
 }
