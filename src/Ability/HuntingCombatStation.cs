@@ -198,8 +198,10 @@ public static class HeartseekerStation
             return;
         }
 
-        if (!AnimalAlertService.TryReadOverlay(victim, out _, out int threatQ, out _, out _)
-            || threatQ >= threshold)
+        // Calm prey have no overlay values. Check meter eligibility before treating missing threat as zero.
+        if (!AnimalAlertService.TryGet(victim, out AnimalAlertState state)
+            || !state.SensesPlayers
+            || victim.WatchedAttributes.GetInt(AnimalAlertService.AttrThreat, 0) >= threshold)
         {
             return;
         }
