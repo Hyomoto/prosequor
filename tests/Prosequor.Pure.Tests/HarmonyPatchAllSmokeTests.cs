@@ -1055,9 +1055,6 @@ public class HarmonyPatchAllSmokeTests
     [Trait("Kind", "PatchAll")]
     public void PatchAll_Should_IncludeHuntProjectileDieAndTrap()
     {
-        MethodInfo? spawn = AccessTools.Method(
-            typeof(EntityProjectileBase),
-            nameof(EntityProjectileBase.SpawnProjectile));
         MethodInfo? bowStop = AccessTools.Method(
             typeof(ItemBow),
             nameof(ItemBow.OnHeldInteractStop));
@@ -1069,7 +1066,6 @@ public class HarmonyPatchAllSmokeTests
             nameof(Entity.Die),
             [typeof(EnumDespawnReason), typeof(DamageSource)]);
         MethodInfo? trap = AccessTools.Method(typeof(BlockEntityAnimalTrap), "TrapAnimal");
-        Assert.NotNull(spawn);
         Assert.NotNull(bowStop);
         Assert.NotNull(slingStop);
         Assert.NotNull(die);
@@ -1082,7 +1078,15 @@ public class HarmonyPatchAllSmokeTests
         try
         {
             harmony.PatchAll(mod);
-            Assert.Contains(spawn, harmony.GetPatchedMethods());
+            foreach (Type type in new[] { typeof(EntityProjectile), typeof(EntityThrownStone) })
+            {
+                var map = type.GetInterfaceMap(typeof(IProjectile));
+                MethodInfo method = map.TargetMethods.Single(m =>
+                    m.Name.EndsWith("." + nameof(IProjectile.PreInitialize), StringComparison.Ordinal));
+                Assert.Contains(method, harmony.GetPatchedMethods());
+                Assert.Contains(Harmony.GetPatchInfo(method)!.Prefixes, p => p.owner == harmonyId);
+            }
+
             Assert.True(
                 Harmony.GetPatchInfo(bowStop!)?.Prefixes.Count > 0,
                 "Expected ItemBow.OnHeldInteractStop focus-shot prefix.");
@@ -1092,15 +1096,10 @@ public class HarmonyPatchAllSmokeTests
             Assert.Contains(die, harmony.GetPatchedMethods());
             Assert.Contains(trap, harmony.GetPatchedMethods());
 
-            Patches? spawnInfo = Harmony.GetPatchInfo(spawn);
             Patches? dieInfo = Harmony.GetPatchInfo(die);
             Patches? trapInfo = Harmony.GetPatchInfo(trap);
-            Assert.NotNull(spawnInfo);
             Assert.NotNull(dieInfo);
             Assert.NotNull(trapInfo);
-            Assert.True(
-                spawnInfo!.Prefixes.Count > 0,
-                "Expected EntityProjectileBase.SpawnProjectile hunting prefix.");
             Assert.True(
                 dieInfo!.Postfixes.Count > 0,
                 "Expected Entity.Die hunting XP postfix.");
