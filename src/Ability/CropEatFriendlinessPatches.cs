@@ -6,7 +6,7 @@ using Vintagestory.GameContent;
 namespace Prosequor.Ability;
 
 /// <summary>
-/// Farmland crop pilfer → chance-gated friendliness. Berry bushes are out of scope.
+/// Farmland crop pilfer → friendliness. Berry bushes are out of scope.
 /// </summary>
 [HarmonyPatch(typeof(BlockEntityFarmland), nameof(BlockEntityFarmland.ConsumeOnePortion))]
 public static class CropEatFriendlinessPatch

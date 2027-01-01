@@ -91,17 +91,22 @@ public class HusbandryApiaryScenarios : AtlasScenarioBase
         EnsureFloor(pos);
         World.Api.World.BlockAccessor.SetBlock(0, pos);
         ItemStack placed = new ItemStack(skep, 1);
-        World.Api.World.BlockAccessor.SetBlock(skep!.BlockId, pos, placed);
-        skep.OnBlockPlaced(World.Api.World, pos, placed);
+        BlockSelection sel = new()
+        {
+            Position = pos,
+            Face = BlockFacing.UP,
+            HitPosition = new Vec3d(0.5, 1, 0.5)
+        };
+        string failure = "";
+        Assert.True(
+            skep!.TryPlaceBlock(World.Api.World, player, placed, sel, ref failure),
+            "TryPlaceBlock should place the skep. failure=" + failure);
         BlockEntity? be = World.Api.World.BlockAccessor.GetBlockEntity(pos);
-        be?.OnBlockPlaced(placed);
         Assert.NotNull(be);
         if (skep is BlockSkep empty && empty.IsEmpty())
         {
             Assert.IsType<BlockEntityProsequorPedigree>(be);
         }
-
-        SkepHarvestXp.OnSkepPlaced(be, player.PlayerUID);
 
         Assert.True(ProsequorBlockPedigreeStation.TryGetBlob(be, out ProsequorBlob blob));
         Assert.True(blob.TryGetContributorWeight(player.PlayerUID, out int weight));

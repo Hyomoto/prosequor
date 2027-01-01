@@ -316,6 +316,26 @@ public sealed class NumberAnimalBehaviorChanceAction
         parameters.Apply(value, context, source);
 }
 
+/// <summary>Int number fold for trough-eaten friendliness points per meal.</summary>
+public sealed class NumberAnimalBehaviorQuantityAction
+    : AbilityActionHandler<AnimalBehaviorContext, int, NumberSpec>
+{
+    public override ActionId Id => ActionIds.Number;
+    public override HookId Hook => HookIds.EntityInteraction;
+    public override VerbId Verb => VerbIds.TroughEaten;
+    public override PhaseId Phase => HookIds.Quantity;
+
+    protected override bool TryParse(JObject? raw, out NumberSpec? parameters, out string error) =>
+        NumberSpec.TryParse(raw, out parameters, out error);
+
+    protected override int Apply(
+        AnimalBehaviorContext context,
+        int value,
+        NumberSpec parameters,
+        AbilityRuleSource source) =>
+        (int)parameters.Apply(value, context, source);
+}
+
 /// <summary>Int number fold for animal-behavior multiplier (truncate).</summary>
 public sealed class NumberAnimalBehaviorMultiplierAction
     : AbilityActionHandler<AnimalBehaviorContext, int, NumberSpec>

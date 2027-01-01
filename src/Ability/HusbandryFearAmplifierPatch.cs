@@ -11,13 +11,17 @@ using Vintagestory.GameContent;
 namespace Prosequor.Ability;
 
 /// <summary>
-/// Captures idle stopRange before vanilla bakes generation into the field.
-/// Player wake is owned by the alert meter; non-player stops use the authored base.
+/// Captures idle stopRange before vanilla bakes generation into the field, and scales
+/// the live range by vanilla generation fear using <see cref="AnimalGeneration.Effective"/>.
+/// Player wake stays owned by the alert meter.
 /// </summary>
 public static class HusbandryFearAmplifierPatch
 {
     static readonly FieldInfo IdleStopRangeField =
         AccessTools.Field(typeof(AiTaskIdle), "stopRange");
+
+    static readonly FieldInfo IdleTamingGenerationsField =
+        AccessTools.Field(typeof(AiTaskIdle), "tamingGenerations");
 
     static readonly ConditionalWeakTable<AiTaskIdle, StrongBox<float>> IdleBaseStopRanges = new();
 
@@ -116,6 +120,20 @@ public static class HusbandryFearAmplifierPatch
         IdleBaseStopRanges.GetOrCreateValue(self).Value = configBase;
     }
 
+    public static float ComputeIdleStopRange(
+        float authoredStopRange,
+        int effectiveGeneration,
+        float tamingGenerations,
+        bool emotionGated)
+    {
+        if (emotionGated)
+        {
+            return authoredStopRange;
+        }
+
+        return authoredStopRange * AnimalAlertMath.GenerationFear(effectiveGeneration, tamingGenerations);
+    }
+
     public static float GetEffectiveIdleStopRange(AiTaskIdle self)
     {
         if (self == null)
@@ -123,12 +141,14 @@ public static class HusbandryFearAmplifierPatch
             return 0f;
         }
 
-        if (IdleBaseStopRanges.TryGetValue(self, out StrongBox<float>? box))
+        if (!IdleBaseStopRanges.TryGetValue(self, out StrongBox<float>? box))
         {
-            return box.Value;
+            return IdleStopRangeField.GetValue(self) is float baked ? baked : 0f;
         }
 
-        return IdleStopRangeField.GetValue(self) is float baked ? baked : 0f;
+        float taming = IdleTamingGenerationsField?.GetValue(self) is float t ? t : 10f;
+        int generation = AnimalGeneration.Effective(self.entity);
+        return ComputeIdleStopRange(box.Value, generation, taming, self.WhenInEmotionStates != null);
     }
 
     public static IEnumerable<CodeInstruction> TranspileIdleStopRangeLoad(
@@ -199,6 +219,14 @@ public static class HusbandryMeleeFearPatch
                 nameof(PlayerInteractionStation.AdjustMeleeFearReductionFactor)),
             "melee-fear",
             wantHits: 2);
+}
+
+[HarmonyPatch(typeof(AiTaskSeekEntity), "getSeekRange")]
+public static class HusbandrySeekRangePatch
+{
+    [HarmonyPostfix]
+    public static void Postfix(AiTaskSeekEntity __instance, ref float __result) =>
+        __result = PlayerInteractionStation.AdjustUnprovokedSeekRange(__instance, __result);
 }
 
 [HarmonyPatch(typeof(AiTaskIdle), MethodType.Constructor, typeof(EntityAgent), typeof(JsonObject), typeof(JsonObject))]

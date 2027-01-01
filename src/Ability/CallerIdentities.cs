@@ -17,6 +17,9 @@ public static class CallerIdentities
     /// <summary>Animal ate a dropped ground stack.</summary>
     public const string Loose = "@loose";
 
+    /// <summary>Player fed the animal directly (<see cref="AnimalHandFeed"/>).</summary>
+    public const string HandFed = "@handfed";
+
     public static bool IsReserved(string? identity)
     {
         if (string.IsNullOrWhiteSpace(identity))
@@ -29,7 +32,8 @@ public static class CallerIdentities
             || t.Equals(Grid, StringComparison.OrdinalIgnoreCase)
             || t.Equals(Trough, StringComparison.OrdinalIgnoreCase)
             || t.Equals(Crop, StringComparison.OrdinalIgnoreCase)
-            || t.Equals(Loose, StringComparison.OrdinalIgnoreCase);
+            || t.Equals(Loose, StringComparison.OrdinalIgnoreCase)
+            || t.Equals(HandFed, StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool TryNormalizeReserved(string? raw, out string identity)
@@ -68,6 +72,12 @@ public static class CallerIdentities
         if (t.Equals(Loose, StringComparison.OrdinalIgnoreCase))
         {
             identity = Loose;
+            return true;
+        }
+
+        if (t.Equals(HandFed, StringComparison.OrdinalIgnoreCase))
+        {
+            identity = HandFed;
             return true;
         }
 

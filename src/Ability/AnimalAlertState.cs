@@ -15,8 +15,17 @@ public sealed class AnimalAlertState
     public float InstaFleeOnDamageChance;
     public float HerdNotifyRange = 12f;
     public bool SensesPlayers;
+
+    /// <summary>
+    /// Vanilla AI kept (ungated attacks exist but all have maxGeneration).
+    /// Tracked only so nearby players still earn acclimation while the animal is calm.
+    /// </summary>
+    public bool AcclimatesOnly;
     public bool WasCommitted;
     public long LastIntegrateMs;
+
+    /// <summary>Emotion codes that gate player-targeting seek or melee tasks on this animal.</summary>
+    public string[]? AggressionEmotions;
 
     /// <summary>Last sampled instantaneous threat (flee rolls only on a rise).</summary>
     public float LastThreatSample;

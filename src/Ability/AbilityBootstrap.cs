@@ -520,6 +520,12 @@ public static class AbilityBootstrap
             typeof(float));
         hooks.RegisterPhase(
             HookIds.EntityInteraction,
+            VerbIds.TroughEaten,
+            HookIds.Quantity,
+            typeof(AnimalBehaviorContext),
+            typeof(int));
+        hooks.RegisterPhase(
+            HookIds.EntityInteraction,
             VerbIds.MutateDrops,
             HookIds.Quantity,
             typeof(DropsContext),
@@ -754,6 +760,7 @@ public static class AbilityBootstrap
         actions.Register(new NumberScytheMultiBreakQuantityAction());
         actions.Register(new NumberTroughFillQuantityAction());
         actions.Register(new NumberAnimalBehaviorChanceAction(VerbIds.TroughEaten));
+        actions.Register(new NumberAnimalBehaviorQuantityAction());
         actions.Register(new NumberSpawnBeesChanceAction());
         actions.Register(new NumberHarvestSkepBreakChanceAction());
         actions.Register(new NumberHarvestBloomeryBreakChanceAction());
@@ -904,6 +911,7 @@ public static class AbilityBootstrap
 
         FillMetalCraftsCollection(api, index);
         FillMoldCollection(api, index);
+        HarvestDropCollections.Fill(api, index);
 
         // Membership filled at GameReady from clayforming / smithing recipe outputs.
         index.EnsureKey("clay-formed");

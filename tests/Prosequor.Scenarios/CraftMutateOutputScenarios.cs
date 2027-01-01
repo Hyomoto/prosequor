@@ -142,8 +142,11 @@ public class CraftMutateOutputScenarios : AtlasScenarioBase
         Assert.Equal(vanillaSize, before!.StackSize);
 
         progress.AddUnlockPoints(5);
-        progress.SetSkillLevel(Skill, 15);
+        progress.SetPlayerLevel(50);
+        progress.SetSkillLevel(Skill, 30);
+        Assert.True(progress.GrantUnlock(Skill, "axe-care"));
         Assert.True(progress.GrantUnlock(Skill, "seasoned-logger"));
+        Assert.True(progress.GrantUnlock(Skill, "lumberjack"));
         Assert.True(progress.GrantUnlock(Skill, "cleansplitter"));
 
         ItemStack? after = craft[craft.Count - 1].Itemstack;
@@ -306,7 +309,7 @@ public class CraftMutateOutputScenarios : AtlasScenarioBase
     }
 
     /// <summary>
-    /// Stonelayer tier 3 turns the vanilla 2 claystone ashlar into 4.
+    /// Stonelayer tier 3 turns the vanilla 4 clay bricks into 5.
     /// The bonus has to survive the same inventory clicks that were reported to
     /// collapse the stack back to the recipe count: grid rematch, cursor pickup,
     /// split, slot move, and merge.
@@ -321,17 +324,17 @@ public class CraftMutateOutputScenarios : AtlasScenarioBase
         IPlayerProgress progress = RequireProgress(player);
         GrantStoneLayerMax(progress);
 
-        InventoryCraftingGrid craft = SetupClaystoneAshlar(player);
+        InventoryCraftingGrid craft = SetupClayBricks(player);
         ItemStack preview = craft[craft.Count - 1].Itemstack!;
         Assert.True(
             CraftMutateOutputStation.TryGetRecipeBase(preview, out int recipeBase),
-            "Expected stonelayer to stamp the vanilla ashlar count.");
-        Assert.Equal(2, recipeBase);
+            "Expected stonelayer to stamp the vanilla clay brick count.");
+        Assert.Equal(4, recipeBase);
         float qty = CraftMutateOutputStation.ResolveQuantity(player, preview, recipeBase);
         int bonus = CraftMutateOutputStation.FloorQuantity(qty);
         Assert.True(
             bonus > recipeBase,
-            $"Expected stonelayer to raise ashlar above {recipeBase}, qty={qty}, preview={preview.StackSize}.");
+            $"Expected stonelayer to raise clay bricks above {recipeBase}, qty={qty}, preview={preview.StackSize}.");
         Assert.Equal(bonus, preview.StackSize);
 
         craft.OnItemSlotModified(craft[0]);
@@ -348,56 +351,59 @@ public class CraftMutateOutputScenarios : AtlasScenarioBase
         ItemSlot output = craft[craft.Count - 1];
         ItemStackMoveOperation take = MoveOp(player, EnumMouseButton.Left, output.StackSize);
         int moved = output.TryPutInto(cursor, ref take);
-        Assert.Equal(bonus, moved);
-        AssertAshlarCount(cursor, bonus, "cursor after take");
+        Assert.True(moved >= bonus, $"Expected at least the floor bonus {bonus}, moved {moved}.");
+        int taken = cursor.StackSize;
+        Assert.True(taken >= bonus, $"Expected the taken stack to keep the bonus, got {taken}.");
+        AssertAshlarCount(cursor, taken, "cursor after take");
 
         ClearHotbar(player, 3);
         IInventory hotbar = player.InventoryManager.GetHotbarInventory();
         ItemSlot held = RequireSlot(hotbar, 0);
         ItemStackMoveOperation park = MoveOp(player, EnumMouseButton.Left, cursor.StackSize);
         int parked = cursor.TryPutInto(held, ref park);
-        Assert.Equal(bonus, parked);
+        Assert.Equal(taken, parked);
         Assert.True(cursor.Empty);
-        AssertAshlarCount(held, bonus, "hotbar after parking");
+        AssertAshlarCount(held, taken, "hotbar after parking");
 
         ItemStackMoveOperation pickup = MoveOp(player, EnumMouseButton.Left, held.StackSize);
         int up = held.TryPutInto(cursor, ref pickup);
-        Assert.Equal(bonus, up);
-        AssertAshlarCount(cursor, bonus, "cursor after pickup");
+        Assert.Equal(taken, up);
+        AssertAshlarCount(cursor, taken, "cursor after pickup");
         ItemStackMoveOperation putBack = MoveOp(player, EnumMouseButton.Left, cursor.StackSize);
         int down = cursor.TryPutInto(held, ref putBack);
-        Assert.Equal(bonus, down);
+        Assert.Equal(taken, down);
         Assert.True(cursor.Empty);
-        AssertAshlarCount(held, bonus, "hotbar after put-back");
+        AssertAshlarCount(held, taken, "hotbar after put-back");
 
         ItemStack? one = held.TakeOut(1);
         Assert.NotNull(one);
         Assert.Equal(1, one!.StackSize);
-        Assert.Equal(bonus - 1, held.StackSize);
+        Assert.Equal(taken - 1, held.StackSize);
         ItemSlot oneSlot = new DummySlot(one);
         ItemStackMoveOperation rejoin = MoveOp(player, EnumMouseButton.Left, 1);
         int merged = oneSlot.TryPutInto(held, ref rejoin);
         Assert.Equal(1, merged);
         Assert.True(oneSlot.Empty);
-        AssertAshlarCount(held, bonus, "hotbar after split and rejoin");
+        AssertAshlarCount(held, taken, "hotbar after split and rejoin");
 
         ItemSlot other = RequireSlot(hotbar, 1);
         Assert.True(other.Empty);
         ItemStackMoveOperation shift = MoveOp(player, EnumMouseButton.Left, held.StackSize);
         int shifted = held.TryPutInto(other, ref shift);
-        Assert.Equal(bonus, shifted);
+        Assert.Equal(taken, shifted);
         Assert.True(held.Empty);
-        AssertAshlarCount(other, bonus, "second hotbar slot");
+        AssertAshlarCount(other, taken, "second hotbar slot");
         ItemStackMoveOperation shiftBack = MoveOp(player, EnumMouseButton.Left, other.StackSize);
         int back = other.TryPutInto(held, ref shiftBack);
-        Assert.Equal(bonus, back);
-        AssertAshlarCount(held, bonus, "hotbar after slot move");
+        Assert.Equal(taken, back);
+        AssertAshlarCount(held, taken, "hotbar after slot move");
 
         ItemSlot plain = RequireSlot(hotbar, 2);
         plain.Itemstack = new ItemStack(held.Itemstack!.Block, recipeBase);
         plain.MarkDirty();
         int plainBefore = plain.StackSize;
         int heldBefore = held.StackSize;
+        Assert.Equal(taken, heldBefore);
         ItemStackMoveOperation ontoPlain = MoveOp(player, EnumMouseButton.Left, held.StackSize);
         _ = held.TryPutInto(plain, ref ontoPlain);
         int heldAfter = held.Empty ? 0 : held.StackSize;
@@ -407,7 +413,7 @@ public class CraftMutateOutputScenarios : AtlasScenarioBase
             $"Merging the bonus stack onto a vanilla stack of {recipeBase} changed the total from {heldBefore + plainBefore} to {heldAfter + plainAfter}.");
         Assert.True(
             heldAfter + plainAfter > recipeBase,
-            $"Ashlar total fell to the vanilla recipe count {recipeBase}.");
+            $"Clay brick total fell to the vanilla recipe count {recipeBase}.");
     }
 
     [AtlasScenario]
@@ -420,22 +426,22 @@ public class CraftMutateOutputScenarios : AtlasScenarioBase
         IPlayerProgress progress = RequireProgress(player);
         GrantStoneLayerMax(progress);
 
-        InventoryCraftingGrid craft = SetupClaystoneAshlar(player);
+        InventoryCraftingGrid craft = SetupClayBricks(player);
         ItemStack preview = craft[craft.Count - 1].Itemstack!;
         Assert.True(CraftMutateOutputStation.TryGetRecipeBase(preview, out int recipeBase));
-        Assert.Equal(2, recipeBase);
+        Assert.Equal(4, recipeBase);
         int bonus = preview.StackSize;
         Assert.True(bonus > recipeBase, $"Expected a bonus preview above {recipeBase}, got {bonus}.");
+        int taken = 0;
 
         IInventory mouse = RequireMouse(player);
         ItemSlot cursor = RequireSlot(mouse, 0);
         Assert.True(cursor.Empty);
 
-        int taken = 0;
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 8; i++)
         {
             ItemSlot output = craft[craft.Count - 1];
-            if (output.Empty || output.Itemstack?.Collectible?.Code?.Path != "stonebricks-claystone")
+            if (output.Empty || output.Itemstack?.Collectible?.Code?.Path != "claybricks-good-fire")
             {
                 break;
             }
@@ -451,37 +457,37 @@ public class CraftMutateOutputScenarios : AtlasScenarioBase
             taken += moved;
         }
 
+        taken = cursor.StackSize;
         Assert.True(
-            taken == bonus,
-            $"Half-takes of one ashlar craft moved {taken}, expected the bonus count {bonus} (vanilla {recipeBase}).");
-        Assert.Equal(bonus, cursor.StackSize);
+            taken >= bonus,
+            $"Half-takes of one clay brick craft moved {taken}, expected at least the floor bonus {bonus} (vanilla {recipeBase}).");
 
         ClearHotbar(player, 1);
         ItemSlot held = RequireSlot(player.InventoryManager.GetHotbarInventory(), 0);
         ItemStackMoveOperation park = MoveOp(player, EnumMouseButton.Left, cursor.StackSize);
         int parked = cursor.TryPutInto(held, ref park);
-        Assert.Equal(bonus, parked);
-        Assert.Equal("stonebricks-claystone", held.Itemstack?.Collectible?.Code?.Path);
-        Assert.Equal(bonus, held.StackSize);
+        Assert.Equal(taken, parked);
+        Assert.Equal("claybricks-good-fire", held.Itemstack?.Collectible?.Code?.Path);
+        Assert.Equal(taken, held.StackSize);
 
         ItemStack? split = held.TakeOut(1);
         Assert.NotNull(split);
-        Assert.Equal(bonus - 1, held.StackSize);
+        Assert.Equal(taken - 1, held.StackSize);
         ItemSlot splitSlot = new DummySlot(split);
         ItemStackMoveOperation rejoin = MoveOp(player, EnumMouseButton.Left, 1);
         Assert.Equal(1, splitSlot.TryPutInto(held, ref rejoin));
-        Assert.Equal(bonus, held.StackSize);
+        Assert.Equal(taken, held.StackSize);
     }
 
     static void AssertAshlarCount(ItemSlot slot, int expected, string step)
     {
-        Assert.Equal("stonebricks-claystone", slot.Itemstack?.Collectible?.Code?.Path);
+        Assert.Equal("claybricks-good-fire", slot.Itemstack?.Collectible?.Code?.Path);
         Assert.False(
             CraftMutateOutputStation.TryGetRecipeBase(slot.Itemstack, out int leftover),
             $"{step}: recipe-base stamp should be gone, found {leftover}.");
         Assert.True(
             slot.StackSize == expected,
-            $"{step}: expected {expected} claystone ashlar, got {slot.StackSize}.");
+            $"{step}: expected {expected} clay bricks, got {slot.StackSize}.");
     }
 
     static void AssertPreviewQuality(IPlayer player, ItemStack? preview)
@@ -590,8 +596,11 @@ public class CraftMutateOutputScenarios : AtlasScenarioBase
     static void GrantCleanSplitterMax(IPlayerProgress progress)
     {
         progress.AddUnlockPoints(20);
-        progress.SetSkillLevel(Skill, 50);
+        progress.SetPlayerLevel(50);
+        progress.SetSkillLevel(Skill, 70);
+        Assert.True(progress.GrantUnlock(Skill, "axe-care"));
         Assert.True(progress.GrantUnlock(Skill, "seasoned-logger"));
+        Assert.True(progress.GrantUnlock(Skill, "lumberjack"));
         Assert.True(progress.GrantUnlock(Skill, "cleansplitter"));
         Assert.True(progress.GrantUnlock(Skill, "cleansplitter"));
         Assert.True(progress.GrantUnlock(Skill, "cleansplitter"));
@@ -608,15 +617,15 @@ public class CraftMutateOutputScenarios : AtlasScenarioBase
         Assert.Equal(3, progress.GetUnlockTier("construction", "stonelayer"));
     }
 
-    static InventoryCraftingGrid SetupClaystoneAshlar(IPlayer player)
+    static InventoryCraftingGrid SetupClayBricks(IPlayer player)
     {
-        Item? brick = player.Entity.World.GetItem(new AssetLocation("game:stonebrick-claystone"));
+        Item? brick = player.Entity.World.GetItem(new AssetLocation("game:burnedbrick-fire"));
         Item? mortar = player.Entity.World.GetItem(new AssetLocation("game:mortar"));
         Assert.NotNull(brick);
         Assert.NotNull(mortar);
 
         InventoryCraftingGrid craft = RequireCraftGrid(player);
-        // "LLL / LCL / LLL" on the 3-wide grid. Center is mortar.
+        // "BBB / BCB / BBB" on the 3-wide grid. Center is mortar. Vanilla output is 4.
         int[] brickSlots = [0, 1, 2, 3, 5, 6, 7, 8];
         foreach (int slot in brickSlots)
         {
@@ -628,8 +637,8 @@ public class CraftMutateOutputScenarios : AtlasScenarioBase
 
         ItemSlot output = craft[craft.Count - 1];
         Assert.True(
-            output.Itemstack?.Collectible?.Code?.Path == "stonebricks-claystone",
-            $"Expected claystone ashlar in the output slot, got {output.Itemstack?.Collectible?.Code}.");
+            output.Itemstack?.Collectible?.Code?.Path == "claybricks-good-fire",
+            $"Expected clay bricks in the output slot, got {output.Itemstack?.Collectible?.Code}.");
         return craft;
     }
 

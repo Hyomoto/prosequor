@@ -1,3 +1,5 @@
+using System.Reflection;
+using HarmonyLib;
 using Prosequor.Ability.Hooks;
 using Prosequor.Inventory;
 using Prosequor.Player;
@@ -258,13 +260,160 @@ public static class PlayerInteractionStation
         };
     }
 
-    /// <summary>Harmony target: returns <paramref name="vanillaFactor"/>.</summary>
-    public static float AdjustFleeFearReductionFactor(AiTaskFleeEntity self, float vanillaFactor) =>
-        vanillaFactor;
+    static readonly FieldInfo FleeSeekingRangeField =
+        AccessTools.Field(typeof(AiTaskFleeEntity), "seekingRange");
 
-    /// <summary>Harmony target: returns <paramref name="vanillaFactor"/>.</summary>
-    public static float AdjustMeleeFearReductionFactor(AiTaskMeleeAttack self, float vanillaFactor) =>
-        vanillaFactor;
+    static readonly FieldInfo MeleeAttackRangeField =
+        AccessTools.Field(typeof(AiTaskMeleeAttack), "attackRange");
+
+    static readonly FieldInfo SeekWhenInEmotionField =
+        AccessTools.Field(typeof(AiTaskBase), "WhenInEmotionStates");
+
+    static readonly FieldInfo SeekAttackedByField =
+        AccessTools.Field(typeof(AiTaskBaseTargetable), "attackedByEntity");
+
+    static readonly FieldInfo SeekAttackedByMsField =
+        AccessTools.Field(typeof(AiTaskBaseTargetable), "attackedByEntityMs");
+
+    /// <summary>
+    /// Meter-tracked prey keep vanilla flee range (the alert meter owns player flee).
+    /// Other animals scale by friendliness × Gentle Spirit × passive flee reduction.
+    /// </summary>
+    public static float AdjustFleeFearReductionFactor(AiTaskFleeEntity self, float vanillaFactor)
+    {
+        if (self?.entity == null)
+        {
+            return vanillaFactor;
+        }
+
+        if (AnimalAlertService.TryGet(self.entity, out AnimalAlertState state) && state.SensesPlayers)
+        {
+            return vanillaFactor;
+        }
+
+        float range = FleeSeekingRangeField.GetValue(self) is float r ? r : 25f;
+        IPlayer? nearest = FindNearestSurvivalPlayer(self.entity, range);
+        float mult = nearest == null
+            ? 1f
+            : HusbandryFriendliness.MultFromPercent(
+                AnimalBehaviorStation.ResolveFleeFearMultiplierPercent(nearest, self.entity));
+        float scaled = HusbandryFriendliness.ScaleFearReductionFactor(
+            vanillaFactor,
+            HusbandryFriendliness.Get(self.entity),
+            mult);
+        float reduction = nearest == null
+            ? 0f
+            : AnimalBehaviorStation.ResolveFleeChanceReduction(nearest, self.entity);
+        return HusbandryFriendliness.ScalePassiveFleeChance(
+            scaled,
+            reduction,
+            HusbandryFriendliness.Get(self.entity));
+    }
+
+    /// <summary>
+    /// Scales vanilla melee fear-reduction by animal friendliness × Calming Presence mult.
+    /// </summary>
+    public static float AdjustMeleeFearReductionFactor(AiTaskMeleeAttack self, float vanillaFactor)
+    {
+        if (self?.entity == null)
+        {
+            return vanillaFactor;
+        }
+
+        float range = MeleeAttackRangeField.GetValue(self) is float r ? r : 15f;
+        IPlayer? nearest = FindNearestSurvivalPlayer(self.entity, Math.Max(range, 15f));
+        float mult = nearest == null
+            ? 1f
+            : HusbandryFriendliness.MultFromPercent(
+                AnimalBehaviorStation.ResolveMeleeFearMultiplierPercent(nearest, self.entity));
+        return HusbandryFriendliness.ScaleFearReductionFactor(
+            vanillaFactor,
+            HusbandryFriendliness.Get(self.entity),
+            mult);
+    }
+
+    /// <summary>
+    /// Shrinks unprovoked seek range by the same friendliness × Calming Presence factor
+    /// used for melee. Retaliation and emotion-driven seeks stay at vanilla range.
+    /// </summary>
+    public static float AdjustUnprovokedSeekRange(AiTaskSeekEntity self, float vanillaRange)
+    {
+        if (self?.entity == null || vanillaRange <= 0f)
+        {
+            return vanillaRange;
+        }
+
+        if (SeekWhenInEmotionField.GetValue(self) is string[] emotions && emotions.Length > 0)
+        {
+            return vanillaRange;
+        }
+
+        long attackedMs = SeekAttackedByMsField.GetValue(self) is long ms ? ms : -9999L;
+        bool recentlyAttacked = self.entity.World != null
+            && self.entity.World.ElapsedMilliseconds - attackedMs < 30000;
+        if (recentlyAttacked || SeekAttackedByField.GetValue(self) is Entity)
+        {
+            return vanillaRange;
+        }
+
+        float factor = AdjustMeleeFearFactorForSeek(self);
+        return vanillaRange * factor;
+    }
+
+    static float AdjustMeleeFearFactorForSeek(AiTaskSeekEntity self)
+    {
+        IPlayer? nearest = FindNearestSurvivalPlayer(self.entity, Math.Max(self.NowSeekRange, 15f));
+        float mult = nearest == null
+            ? 1f
+            : HusbandryFriendliness.MultFromPercent(
+                AnimalBehaviorStation.ResolveMeleeFearMultiplierPercent(nearest, self.entity));
+        return HusbandryFriendliness.ScaleFearReductionFactor(
+            1f,
+            HusbandryFriendliness.Get(self.entity),
+            mult);
+    }
+
+    internal static IPlayer? FindNearestSurvivalPlayer(EntityAgent entity, float range)
+    {
+        IPlayer[]? players = entity.World?.AllOnlinePlayers;
+        if (players == null || players.Length == 0 || range <= 0f)
+        {
+            return null;
+        }
+
+        double rangeSq = range * (double)range;
+        IPlayer? best = null;
+        double bestDistSq = rangeSq;
+
+        for (int i = 0; i < players.Length; i++)
+        {
+            IPlayer player = players[i];
+            if (player?.Entity is not EntityPlayer ep || !ep.Alive)
+            {
+                continue;
+            }
+
+            if (ep.Pos.Dimension != entity.Pos.Dimension)
+            {
+                continue;
+            }
+
+            EnumGameMode mode = player.WorldData.CurrentGameMode;
+            if (mode == EnumGameMode.Creative || mode == EnumGameMode.Spectator)
+            {
+                continue;
+            }
+
+            double distSq = entity.Pos.SquareDistanceTo(ep.Pos);
+            if (distSq <= bestDistSq)
+            {
+                bestDistSq = distSq;
+                best = player;
+            }
+        }
+
+        return best;
+    }
 
     public const double VanillaTemporalRecoverDivisor = 200.0;
     public const double VanillaTemporalDrainDivisor = 800.0;

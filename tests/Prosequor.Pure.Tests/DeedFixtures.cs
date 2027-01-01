@@ -288,9 +288,12 @@ public static class DeedFixtures
             || cropId.Identity != CallerIdentities.Crop
             || !TagCriterionParser.TryParse("caller:@loose", collections, out TagCriterion? loose, out _)
             || loose is not RoleIdentityCriterion looseId
-            || looseId.Identity != CallerIdentities.Loose)
+            || looseId.Identity != CallerIdentities.Loose
+            || !TagCriterionParser.TryParse("caller:@handfed", collections, out TagCriterion? handFed, out _)
+            || handFed is not RoleIdentityCriterion handFedId
+            || handFedId.Identity != CallerIdentities.HandFed)
         {
-            Assert.Fail("[prosequor] feed callers @trough / @crop / @loose should parse.");
+            Assert.Fail("[prosequor] feed callers @trough / @crop / @loose / @handfed should parse.");
         }
 
         if (!TagCriterionParser.TryParse("held:<shovel>", collections, out TagCriterion? heldAlias, out _)
@@ -1875,6 +1878,65 @@ public static class DeedFixtures
         if (wrongFood.Count != 0)
         {
             Assert.Fail("[prosequor] fed-animal input filter should reject a different food.");
+        }
+
+        IReadOnlyList<Deed.PlannedPay> handFedOnLooseRule = Deed.PlanPays(
+            new FixedAmountRules(rule),
+            collections,
+            playerUid: "",
+            tokens,
+            caller: CallerIdentities.HandFed,
+            target: "game:hare-female",
+            mount: null,
+            ground: null,
+            lastCraft: null,
+            channels,
+            inputs: ["game:grain"]);
+        if (handFedOnLooseRule.Count != 0)
+        {
+            Assert.Fail("[prosequor] fed-animal caller:@loose should reject a hand feed.");
+        }
+
+        if (!XpRuleCompiler.TryCompile(
+                new XpRuleJson
+                {
+                    id = "feed-any",
+                    amount = new Newtonsoft.Json.Linq.JValue(0.1),
+                    payee = "contributor",
+                    when = new XpRuleWhenJson
+                    {
+                        activity = Deed.Activity,
+                        tags = ["fed-animal", "friendly"]
+                    }
+                },
+                "husbandry",
+                1,
+                collections,
+                out XpRule anyFeedRule,
+                out string anyFeedError))
+        {
+            Assert.Fail($"[prosequor] caller-agnostic fed-animal rule should compile: {anyFeedError}");
+            return;
+        }
+
+        Deed.Channels feederChannels = channels with { SelectedContributorUid = "feeder" };
+        IReadOnlyList<Deed.PlannedPay> handFed = Deed.PlanPays(
+            new FixedAmountRules(anyFeedRule),
+            collections,
+            playerUid: "",
+            tokens,
+            caller: CallerIdentities.HandFed,
+            target: "game:hare-female",
+            mount: null,
+            ground: null,
+            lastCraft: null,
+            feederChannels,
+            inputs: ["game:grain"]);
+        if (handFed.Count != 1
+            || handFed[0].Fact.ActorUid != "feeder"
+            || handFed[0].Fact.Caller != CallerIdentities.HandFed)
+        {
+            Assert.Fail("[prosequor] caller-agnostic fed-animal should pay the hand feeder.");
         }
     }
 

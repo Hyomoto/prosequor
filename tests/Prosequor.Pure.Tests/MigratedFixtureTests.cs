@@ -170,6 +170,9 @@ public class MigratedFixtureTests
     public void CollectionOrFixtures_Should_Pass() => CollectionOrFixtures.VerifyAll();
 
     [Fact]
+    public void NegatedTagFixtures_Should_Pass() => NegatedTagFixtures.VerifyAll();
+
+    [Fact]
     public void AbilityFixtures_Should_Pass() => AbilityFixtures.VerifyAll();
 
     [Fact]

@@ -7,6 +7,9 @@ using Prosequor.Player;
 using Prosequor.Xp.Activity;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Config;
+using Vintagestory.API.MathTools;
+using Vintagestory.GameContent;
 using Xunit;
 
 namespace Prosequor.Scenarios;
@@ -142,7 +145,7 @@ public class HusbandryFriendlinessScenarios : AtlasScenarioBase
     [AtlasScenario]
     [Trait("Layer", "Action")]
     [Trait("Kind", "HusbandryFriendliness")]
-    public async Task Feedhand_Should_RaiseFillQuantity_And_EatChance()
+    public async Task Feedhand_Should_RaiseFillQuantity_And_EatGain()
     {
         ITestPlayer joined = await World.JoinPlayer("HSFeedhand");
         IPlayer player = joined.Player;
@@ -151,25 +154,22 @@ public class HusbandryFriendlinessScenarios : AtlasScenarioBase
 
         Assert.Equal(1, TroughFillStation.ResolveFillQuantity(player));
         Assert.Equal(
-            TroughEatStation.BaseFriendlinessChance,
-            TroughEatStation.ResolveFriendlinessChance(player.Entity.Api, player.PlayerUID, animal),
-            precision: 4);
+            TroughEatStation.BaseFriendlinessGain,
+            TroughEatStation.ResolveFriendlinessGain(player.Entity.Api, player.PlayerUID, animal));
 
         progress.AddUnlockPoints(10);
         progress.SetSkillLevel(Skill, 40);
         Assert.True(progress.GrantUnlock(Skill, "feedhand"));
         Assert.Equal(2, TroughFillStation.ResolveFillQuantity(player));
         Assert.Equal(
-            0.10f,
-            TroughEatStation.ResolveFriendlinessChance(player.Entity.Api, player.PlayerUID, animal),
-            precision: 4);
+            2,
+            TroughEatStation.ResolveFriendlinessGain(player.Entity.Api, player.PlayerUID, animal));
 
         Assert.True(progress.GrantUnlock(Skill, "feedhand"));
         Assert.Equal(3, TroughFillStation.ResolveFillQuantity(player));
         Assert.Equal(
-            0.10f,
-            TroughEatStation.ResolveFriendlinessChance(player.Entity.Api, player.PlayerUID, animal),
-            precision: 4);
+            2,
+            TroughEatStation.ResolveFriendlinessGain(player.Entity.Api, player.PlayerUID, animal));
     }
 
     [AtlasScenario]
@@ -377,26 +377,27 @@ public class HusbandryFriendlinessScenarios : AtlasScenarioBase
     [AtlasScenario]
     [Trait("Layer", "Action")]
     [Trait("Kind", "HusbandryFriendliness")]
-    public async Task CropEat_Should_CreditPlanter_OrMiss_AndHonorCooldown()
+    public async Task CropEat_Should_CreditPlanter_AndSkipPettingCooldown()
     {
         ITestPlayer joined = await World.JoinPlayer("HSCropEat");
         Entity animal = joined.Player.Entity;
 
-        Assert.False(CropEatStation.TryGainFriendliness(animal, "planter", new FixedRandom(1.0, 0)));
-        Assert.Equal(0, HusbandryFriendliness.Get(animal));
-        Assert.False(ProsequorEntityPedigreeStation.TryGetBlob(animal, out _));
+        HusbandryFriendliness.Add(animal, "alice", 1, new FixedRandom(0.0, 0));
+        Assert.True(HusbandryFriendliness.TryGetFriendlinessReadyAt(animal, out double readyAt));
 
-        Assert.True(CropEatStation.TryGainFriendliness(animal, "planter", new FixedRandom(0.0, 0)));
-        Assert.Equal(1, HusbandryFriendliness.Get(animal));
+        Assert.True(CropEatStation.TryGainFriendliness(animal, "planter"));
+        Assert.Equal(2, HusbandryFriendliness.Get(animal));
         Assert.True(ProsequorEntityPedigreeStation.TryGetBlob(animal, out ProsequorBlob blob));
         Assert.True(blob.TryGetContributorWeight("planter", out int weight));
         Assert.Equal(1, weight);
+        Assert.True(HusbandryFriendliness.TryGetFriendlinessReadyAt(animal, out double afterMeal));
+        Assert.Equal(readyAt, afterMeal, precision: 5);
 
-        Assert.False(CropEatStation.TryGainFriendliness(animal, "other", new FixedRandom(0.0, 0)));
-        Assert.Equal(1, HusbandryFriendliness.Get(animal));
-        Assert.False(
-            ProsequorEntityPedigreeStation.TryGetBlob(animal, out ProsequorBlob gated)
-            && gated.TryGetContributorWeight("other", out _));
+        Assert.True(CropEatStation.TryGainFriendliness(animal, "other"));
+        Assert.Equal(3, HusbandryFriendliness.Get(animal));
+        Assert.True(
+            ProsequorEntityPedigreeStation.TryGetBlob(animal, out ProsequorBlob second)
+            && second.TryGetContributorWeight("other", out _));
     }
 
     [AtlasScenario(FreshWorld = true)]
@@ -407,26 +408,23 @@ public class HusbandryFriendlinessScenarios : AtlasScenarioBase
         ITestPlayer joined = await World.JoinPlayer("HSLooseEat");
         Entity animal = joined.Player.Entity;
 
-        Assert.False(LooseItemEatStation.TryGainFriendliness(animal, null, new FixedRandom(0.0, 0)));
-        Assert.False(LooseItemEatStation.TryGainFriendliness(animal, "  ", new FixedRandom(0.0, 0)));
+        Assert.False(LooseItemEatStation.TryGainFriendliness(animal, null));
+        Assert.False(LooseItemEatStation.TryGainFriendliness(animal, "  "));
         Assert.Equal(0, HusbandryFriendliness.Get(animal));
         Assert.False(ProsequorEntityPedigreeStation.TryGetBlob(animal, out _));
 
-        Assert.False(LooseItemEatStation.TryGainFriendliness(animal, "dropper", new FixedRandom(1.0, 0)));
-        Assert.Equal(0, HusbandryFriendliness.Get(animal));
-
-        Assert.True(LooseItemEatStation.TryGainFriendliness(animal, "dropper", new FixedRandom(0.0, 0)));
+        Assert.True(LooseItemEatStation.TryGainFriendliness(animal, "dropper"));
         Assert.Equal(1, HusbandryFriendliness.Get(animal));
         Assert.True(ProsequorEntityPedigreeStation.TryGetBlob(animal, out ProsequorBlob blob));
         Assert.True(blob.TryGetContributorWeight("dropper", out int weight));
         Assert.Equal(1, weight);
         Assert.False(blob.TryGetContributorWeight(HusbandryFriendliness.AnonContributorUid, out _));
 
-        Assert.False(LooseItemEatStation.TryGainFriendliness(animal, "other", new FixedRandom(0.0, 0)));
-        Assert.Equal(1, HusbandryFriendliness.Get(animal));
-        Assert.False(
-            ProsequorEntityPedigreeStation.TryGetBlob(animal, out ProsequorBlob gated)
-            && gated.TryGetContributorWeight("other", out _));
+        Assert.True(LooseItemEatStation.TryGainFriendliness(animal, "other"));
+        Assert.Equal(2, HusbandryFriendliness.Get(animal));
+        Assert.True(
+            ProsequorEntityPedigreeStation.TryGetBlob(animal, out ProsequorBlob second)
+            && second.TryGetContributorWeight("other", out _));
     }
 
     [AtlasScenario]
@@ -528,6 +526,139 @@ public class HusbandryFriendlinessScenarios : AtlasScenarioBase
 
         public override int Next(int minValue, int maxValue) => minValue + nextInt;
     }
+
+    [AtlasScenario(FreshWorld = true)]
+    [Trait("Layer", "Action")]
+    [Trait("Kind", "HusbandryFriendliness")]
+    public async Task TroughMeal_Should_AddFriendlinessTwiceInARow()
+    {
+        ITestPlayer joined = await World.JoinPlayer("HSTroughTwice");
+        IPlayer player = joined.Player;
+        player.WorldData.CurrentGameMode = EnumGameMode.Survival;
+        Entity animal = SpawnSheep(joined);
+
+        BlockEntityTrough trough = PlaceSmallTrough(player);
+        Item grain = RequireItem("game:grain-spelt", "game:grain-flax", "game:grain-rye");
+        Hold(player, grain, 8);
+        BlockSelection sel = SelectionAt(trough.Pos, trough.Block);
+        Assert.True(trough.Block.OnBlockInteractStart(World.Api.World, player, sel));
+        Assert.True(trough.Block.OnBlockInteractStart(World.Api.World, player, sel));
+        Assert.True(TroughContributionStation.CountFillPortions(trough) >= 2);
+
+        HusbandryFriendliness.Set(animal, 0);
+        float first = trough.ConsumeOnePortion(animal);
+        Assert.True(first >= 1f, "First trough meal should consume a portion.");
+        Assert.Equal(1, HusbandryFriendliness.Get(animal));
+
+        float second = trough.ConsumeOnePortion(animal);
+        Assert.True(second >= 1f, "Second trough meal should consume a portion.");
+        Assert.Equal(2, HusbandryFriendliness.Get(animal));
+        await World.Ticks(1);
+    }
+
+    [AtlasScenario(FreshWorld = true)]
+    [Trait("Layer", "Action")]
+    [Trait("Kind", "HusbandryFriendliness")]
+    public async Task Tooltip_Should_ShowFriendlinessScore()
+    {
+        ITestPlayer joined = await World.JoinPlayer("HSTooltip");
+        Entity animal = SpawnSheep(joined);
+
+        HusbandryFriendliness.Set(animal, 0);
+        string none = animal.GetInfoText();
+        Assert.DoesNotContain(
+            Lang.Get("prosequor:friendliness-info", 1, HusbandryFriendliness.FriendlyThreshold + 1),
+            none);
+        Assert.DoesNotContain(Lang.Get("prosequor:friendliness-info-friendly", 1), none);
+
+        HusbandryFriendliness.Set(animal, 3);
+        string growing = animal.GetInfoText();
+        Assert.Contains(
+            Lang.Get("prosequor:friendliness-info", 3, HusbandryFriendliness.FriendlyThreshold + 1),
+            growing);
+
+        HusbandryFriendliness.Set(animal, 8);
+        string friendly = animal.GetInfoText();
+        Assert.Contains(Lang.Get("prosequor:friendliness-info-friendly", 8), friendly);
+        await World.Ticks(1);
+    }
+
+    Entity SpawnSheep(ITestPlayer joined)
+    {
+        BlockPos pos = joined.Position.AddCopy(2, 0, 0);
+        string[] codes =
+        [
+            "game:sheep-bighorn-adult-male",
+            "game:sheep-bighorn-adult-female"
+        ];
+        Exception? last = null;
+        foreach (string code in codes)
+        {
+            try
+            {
+                Entity animal = World.SpawnEntity(code, pos);
+                animal.WatchedAttributes.SetInt("generation", 0);
+                return animal;
+            }
+            catch (Exception ex)
+            {
+                last = ex;
+            }
+        }
+
+        throw new InvalidOperationException("Could not spawn a sheep.", last);
+    }
+
+    BlockEntityTrough PlaceSmallTrough(IPlayer player)
+    {
+        IWorldAccessor world = World.Api.World;
+        Block? troughBlock = world.GetBlock(new AssetLocation("game:trough-generic-small-north"))
+            ?? world.SearchBlocks(new AssetLocation("game:trough-*-small-*")).FirstOrDefault();
+        Assert.NotNull(troughBlock);
+        BlockPos pos = player.Entity.Pos.AsBlockPos.AddCopy(3, 0, 0);
+        Block? dirt = world.GetBlock(new AssetLocation("game:soil-low-none"))
+            ?? world.GetBlock(new AssetLocation("game:dirt"));
+        if (dirt != null)
+        {
+            world.BlockAccessor.SetBlock(dirt.BlockId, pos.DownCopy());
+        }
+
+        world.BlockAccessor.SetBlock(0, pos);
+        world.BlockAccessor.SetBlock(troughBlock!.BlockId, pos);
+        troughBlock.OnBlockPlaced(world, pos);
+        BlockEntityTrough? trough = world.BlockAccessor.GetBlockEntity(pos) as BlockEntityTrough;
+        Assert.NotNull(trough);
+        return trough!;
+    }
+
+    Item RequireItem(params string[] codes)
+    {
+        foreach (string code in codes)
+        {
+            Item? item = World.Api.World.GetItem(new AssetLocation(code));
+            if (item != null)
+            {
+                return item;
+            }
+        }
+
+        throw new InvalidOperationException("Missing item: " + string.Join(", ", codes));
+    }
+
+    static void Hold(IPlayer player, Item item, int count)
+    {
+        ItemSlot slot = player.InventoryManager.ActiveHotbarSlot;
+        slot.Itemstack = new ItemStack(item, count);
+        slot.MarkDirty();
+    }
+
+    static BlockSelection SelectionAt(BlockPos pos, Block block) =>
+        new()
+        {
+            Position = pos,
+            Face = BlockFacing.UP,
+            HitPosition = new Vec3d(0.5, 0.5, 0.5)
+        };
 
     static float HusbandryTotal(EntityBehaviorProgress progress)
     {

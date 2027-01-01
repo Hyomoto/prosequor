@@ -14,6 +14,8 @@
   "planted-by": "Planted By: {0}",
   "grown-by": "Grown By: {0}",
   "favorite-seraph": "Favorite Seraph: {0}",
+  "friendliness-info": "Friendliness: {0}/{1}",
+  "friendliness-info-friendly": "Friendliness: {0} (Friendly)",
   "affix-cool": "Cool",
   "affix-warm": "Warm",
   "affix-sturdy": "Sturdy",
@@ -336,7 +338,7 @@
   "unlockdesc-husbandry-calming-presence": "The effect of friendliness on an animal's aggression toward you is doubled.",
   "unlockdesc-husbandry-calming-presence-t2": "The effect of friendliness on an animal's aggression toward you is tripled.",
   "unlock-husbandry-feedhand": "Feedhand",
-  "unlockdesc-husbandry-feedhand": "Fill troughs {0}× as fast (more feed placed per action; still costs feed). Meals from your feed gain friendliness {1} more often.",
+  "unlockdesc-husbandry-feedhand": "Fill troughs {0}× as fast (more feed placed per action; still costs feed). Meals from your feed grant {1} friendliness.",
   "unlock-husbandry-gentle-spirit": "Gentle Spirit",
   "unlockdesc-husbandry-gentle-spirit": "The effect of friendliness on an animal's fear toward you is doubled.",
   "unlockdesc-husbandry-gentle-spirit-t2": "The effect of friendliness on an animal's fear toward you is tripled.",
@@ -516,5 +518,5 @@
   "handbook-quality-title": "Quality",
   "handbook-quality-text": "<strong>Quality</strong><br>Some things you make can come out better than others. That grade is Quality.<br><br>You will see it at the bottom of an item tooltip: Nice, Fine, Superior, Excellent, or Masterful.<ul><li>Cooking, brewing, smithing, and many other crafts can roll quality</li><li>Higher skill, and certain unlocks, make better grades more likely</li><li>A better grade can mean a better meal, a stronger drink, or extra properties on the item</li><li>When you distill, the mash's quality carries into the spirit</li></ul>Quality is not a separate skill. It is the mark of a well-made thing.<br><br><a href=\"handbook://prosequor-skill-points\">Previous</a> · <a href=\"handbook://prosequor-friendliness\">Next</a>",
   "handbook-friendliness-title": "Animal friendliness",
-  "handbook-friendliness-text": "<strong>Animal friendliness</strong><br>Animals remember how you treat them. Friendliness is that memory.<ul><li>Feeding at a trough sometimes raises it. Husbandry unlocks can make those meals count more often.</li><li>An animal that wanders into your crops and eats them sometimes grows a little friendlier with the person who planted them.</li><li>Food you leave on the ground can do the same for whoever dropped it.</li><li>With Animal Whisperer, you can pet an animal that already likes you, and that can raise it too.</li><li>An animal needs a rest between improvements — you cannot rush it in one sitting.</li><li>Hitting an animal crashes its friendliness to the edge of friendly, and a further hit drops it to nothing. If you were its Favorite Seraph, that bond is gone.</li><li>Once friendliness is high enough, the animal is friendly: it fears you less, husbandry bonuses apply, and it may show a Favorite Seraph.</li></ul>Friendliness is not printed as a number. You will notice it in calmer animals, easier care, and that favorite-seraph line.<br><br><a href=\"handbook://prosequor-quality\">Previous</a>"
+  "handbook-friendliness-text": "<strong>Animal friendliness</strong><br>Animals remember how you treat them. Friendliness is that memory.<ul><li>Every trough meal counts. Husbandry unlocks can make those meals grant more.</li><li>An animal that wanders into your crops and eats them grows a little friendlier with the person who planted them.</li><li>Food you leave on the ground does the same for whoever dropped it.</li><li>With Animal Whisperer, you can pet an animal that already likes you, and that can raise it too.</li><li>Only petting has a wait. Meals always count.</li><li>Hitting an animal crashes its friendliness to the edge of friendly, and a further hit drops it to nothing. If you were its Favorite Seraph, that bond is gone.</li><li>Once friendliness is high enough, the animal is friendly: it fears you less, husbandry bonuses apply, and it may show a Favorite Seraph.</li></ul>Look at a living animal to see its friendliness score on the tooltip.<br><br><a href=\"handbook://prosequor-quality\">Previous</a>"
 }

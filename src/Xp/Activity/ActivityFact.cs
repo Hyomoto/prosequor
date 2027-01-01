@@ -23,6 +23,7 @@ public sealed class ActivityFact
     public string? LastCraft { get; init; }
     public string? Ground { get; init; }
     public string? Mount { get; init; }
+    public float Weight { get; init; } = 1f;
     public IReadOnlySet<string> Tokens { get; init; } =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 }

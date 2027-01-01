@@ -61,7 +61,7 @@
       "phase": "refund",
       "action": "prosequor:chance",
       "when": {
-        "tags": [ "block", "input:<construction-base>" ]
+        "tags": [ "block", "input:<construction-base>", "!target:<recyclable-plank-blocks>" ]
       },
       "params": {
         "chance": { "base": 0, "perSkillLevel": 0.002, "cap": 0 },
@@ -93,9 +93,9 @@
                 "phase": "quantity",
                 "action": "prosequor:number",
                 "when": {
-                  "tags": [ "target:<masonry-blocks>" ]
+                  "tags": [ "target:<masonry-blocks>", "!input:<masonry-blocks>" ]
                 },
-                "params": { "op": "scale", "base": 0.25, "perSkillLevel": 0, "cap": 0.25 }
+                "params": { "op": "scale", "base": 0.1, "perSkillLevel": 0, "cap": 0.1 }
               }
             ]
           },
@@ -104,7 +104,7 @@
             "effects": [
               {
                 "replicate": 0,
-                "params": { "base": 0.5, "perSkillLevel": 0, "cap": 0.5 }
+                "params": { "base": 0.2, "perSkillLevel": 0, "cap": 0.2 }
               }
             ]
           },
@@ -113,7 +113,7 @@
             "effects": [
               {
                 "replicate": 0,
-                "params": { "base": 1.0, "perSkillLevel": 0, "cap": 1.0 }
+                "params": { "base": 0.33, "perSkillLevel": 0, "cap": 0.33 }
               }
             ]
           }
@@ -185,7 +185,7 @@
                 "phase": "quantity",
                 "action": "prosequor:number",
                 "when": {
-                  "tags": [ "target:<daub>", "barrel" ]
+                  "tags": [ "target:<daub>", "barrel", "!input:<daub>" ]
                 },
                 "params": { "op": "scale", "base": 0.2, "perSkillLevel": 0, "cap": 0.2 }
               },
@@ -256,9 +256,9 @@
                 "phase": "quantity",
                 "action": "prosequor:number",
                 "when": {
-                  "tags": [ "target:<frame-blocks>" ]
+                  "tags": [ "target:<frame-blocks>", "!input:<frame-blocks>" ]
                 },
-                "params": { "op": "scale", "base": 0.25, "perSkillLevel": 0, "cap": 0.25 }
+                "params": { "op": "scale", "base": 0.1, "perSkillLevel": 0, "cap": 0.1 }
               }
             ]
           },
@@ -267,7 +267,7 @@
             "effects": [
               {
                 "replicate": 0,
-                "params": { "base": 0.5, "perSkillLevel": 0, "cap": 0.5 }
+                "params": { "base": 0.2, "perSkillLevel": 0, "cap": 0.2 }
               }
             ]
           },
@@ -276,7 +276,7 @@
             "effects": [
               {
                 "replicate": 0,
-                "params": { "base": 1.0, "perSkillLevel": 0, "cap": 1.0 }
+                "params": { "base": 0.33, "perSkillLevel": 0, "cap": 0.33 }
               }
             ]
           }

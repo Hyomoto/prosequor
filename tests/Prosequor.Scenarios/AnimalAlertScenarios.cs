@@ -375,7 +375,43 @@ public class AnimalAlertScenarios : AtlasScenarioBase
 
         Assert.True(AnimalAlertService.TryGet(drifter, out AnimalAlertState? state) && state != null);
         Assert.False(state.SensesPlayers, "A drifter hunts the player and must not be metered.");
+        Assert.False(state.AcclimatesOnly, "A drifter hunt is not generation-capped.");
         Assert.Null(AnimalAlertService.FindThreatFlee(drifter));
+        await World.Ticks(1);
+    }
+
+    [AtlasScenario(FreshWorld = true)]
+    [Trait("Layer", "Action")]
+    [Trait("Kind", "AnimalAlert")]
+    public async Task AdultSheep_Should_AcclimateWithoutJoiningPreyMeter()
+    {
+        AnimalAlertService.ClearTrackingForTests();
+
+        ITestPlayer joined = await World.JoinPlayer("AlertSheep");
+        IPlayer player = joined.Player;
+        Assert.NotNull(player.WorldData);
+        player.WorldData.CurrentGameMode = EnumGameMode.Survival;
+        await World.Ticks(2);
+
+        Entity sheep = World.SpawnEntity("game:sheep-bighorn-adult-male", joined.Position.AddCopy(2, 0, 0));
+        sheep.WatchedAttributes.SetInt("generation", 0);
+        EnsureTracked(sheep);
+
+        Assert.True(AnimalAlertService.TryGet(sheep, out AnimalAlertState? state) && state != null);
+        Assert.False(state.SensesPlayers, "Adult sheep keep vanilla AI and stay off the prey meter.");
+        Assert.True(state.AcclimatesOnly, "Adult sheep should still be tracked for acclimation.");
+        Assert.Null(AnimalAlertService.FindThreatFlee(sheep));
+
+        AnimalAlertService.TickEntity(sheep, AnimalAlertService.TickMs / 1000f);
+        Assert.True(
+            AnimalAlertService.TryGetAcclimationSample(
+                player,
+                World.Api.World.ElapsedMilliseconds,
+                out float weight,
+                out string? target),
+            "A calm adult sheep near a survival player should record acclimation.");
+        Assert.True(weight > 0f);
+        Assert.Contains("sheep", target ?? "", StringComparison.OrdinalIgnoreCase);
         await World.Ticks(1);
     }
 

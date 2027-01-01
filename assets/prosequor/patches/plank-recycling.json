@@ -1,0 +1,26 @@
+[
+  {
+    "op": "replace",
+    "path": "/2/output/quantity",
+    "value": 3,
+    "file": "game:recipes/grid/plank"
+  },
+  {
+    "op": "replace",
+    "path": "/3/output/quantity",
+    "value": 3,
+    "file": "game:recipes/grid/plank"
+  },
+  {
+    "op": "replace",
+    "path": "/4/output/quantity",
+    "value": 2,
+    "file": "game:recipes/grid/plank"
+  },
+  {
+    "op": "replace",
+    "path": "/5/output/quantity",
+    "value": 1,
+    "file": "game:recipes/grid/plank"
+  }
+]

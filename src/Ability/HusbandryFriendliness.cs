@@ -224,13 +224,15 @@ public static class HusbandryFriendliness
     /// <summary>
     /// Adds care weight for <paramref name="contributorUid"/> (default amount 1).
     /// Gated by pedigree <c>friendlinessReadyAt</c>; on success stamps
-    /// <c>now + 4h × (1..6)</c>.
+    /// <c>now + 4h × (1..6)</c>. <paramref name="respectCooldown"/> false is the meal
+    /// path: the gain always applies and an existing petting cooldown stays as it was.
     /// </summary>
     public static void Add(
         Entity entity,
         string? contributorUid,
         int amount = 1,
-        Random? rand = null)
+        Random? rand = null,
+        bool respectCooldown = true)
     {
         if (amount <= 0
             || entity?.WatchedAttributes == null
@@ -242,7 +244,7 @@ public static class HusbandryFriendliness
         PromoteLegacyFlat(entity);
 
         double now = entity.World.Calendar?.TotalHours ?? 0;
-        if (!CanGain(entity, now))
+        if (respectCooldown && !CanGain(entity, now))
         {
             return;
         }
@@ -259,12 +261,14 @@ public static class HusbandryFriendliness
             : ProsequorBlob.Empty;
 
         Random rng = rand ?? entity.World.Rand ?? Random.Shared;
-        int steps = rng.Next(GainCooldownStepsMin, GainCooldownStepsMax + 1);
-        double readyAt = now + GainCooldownStepHours * steps;
+        ProsequorBlob gained = current.WithContributor(uid, amount);
+        if (respectCooldown)
+        {
+            int steps = rng.Next(GainCooldownStepsMin, GainCooldownStepsMax + 1);
+            gained = gained.WithFriendlinessReadyAt(now + GainCooldownStepHours * steps);
+        }
 
-        ProsequorEntityPedigreeStation.ApplyBlob(
-            entity,
-            current.WithContributor(uid, amount).WithFriendlinessReadyAt(readyAt));
+        ProsequorEntityPedigreeStation.ApplyBlob(entity, gained);
 
         if (before > FriendlyThreshold)
         {

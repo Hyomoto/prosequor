@@ -6,8 +6,10 @@ using Prosequor.Ability;
 using Prosequor.Player;
 using Prosequor.Xp;
 using Prosequor.Xp.Activity;
+using Prosequor.Xp.Adapters;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Vintagestory.GameContent;
@@ -54,6 +56,263 @@ public class HuntKillXpScenarios : HuntKillXpFixture
             + $"attack={bow.GetAttackPower(bowSlot.Itemstack):0.###} caller={caller}.");
         ScenarioXp.AssertPaid(HuntingXp(player) - before, expected, $"bow melee kill of {target}");
     }
+
+    [AtlasScenario(FreshWorld = true, TimeoutMs = 180_000)]
+    [Trait("Layer", "Xp")]
+    [Trait("Kind", "Hunting")]
+    public async Task BasketTrap_Should_PayOnlyOnSuccessfulCatch_AndOnlyOnce()
+    {
+        IPlayer player = await JoinHunter("HuntTrap");
+        IWorldAccessor world = World.Api.World;
+        Block trapBlock = RequireTrapBlock(world);
+        BlockPos pos = player.Entity.Pos.AsBlockPos.AddCopy(2, 0, 0);
+        Item bait = RequireCarrot(world);
+        BlockEntityAnimalTrap trap = PlaceTrap(world, pos, trapBlock);
+
+        bool paidOnce = false;
+        bool sawFail = false;
+        Entity? marked = null;
+        for (int attempt = 0; attempt < 24 && !(paidOnce && sawFail); attempt++)
+        {
+            trap = ResetAndBaitTrap(world, pos, trapBlock, player, bait);
+            Assert.Equal(player.PlayerUID, AnimalTrapStarterStation.TryResolvePayeeUid(trap));
+
+            Entity hare = SpawnPrey(player);
+            float before = HuntingXp(player);
+            trap.ConsumeOnePortion(hare);
+            await World.Ticks(4);
+
+            float gained = HuntingXp(player) - before;
+            if (HuntXp.TrapHasCaughtCreature(trap))
+            {
+                Assert.True(gained > 0f, "A successful first catch should pay hunting trap XP.");
+                if (!paidOnce)
+                {
+                    paidOnce = true;
+                    marked = ReleaseCaughtAnimal(world, pos, trapBlock, player, trap);
+                    Assert.True(HuntXp.HasTrapXpPaid(marked), "A caught animal should keep the trap-XP mark.");
+                }
+            }
+            else
+            {
+                Assert.Equal(0f, gained, precision: 3);
+                sawFail = true;
+                Assert.True(hare.Alive, "A failed catch should leave the animal alive.");
+            }
+        }
+
+        Assert.True(paidOnce, "At least one trap attempt should catch the hare.");
+        Assert.True(sawFail, "At least one trap attempt should fail so the no-pay path is covered.");
+        Assert.NotNull(marked);
+
+        bool recaught = false;
+        for (int attempt = 0; attempt < 24 && !recaught; attempt++)
+        {
+            trap = ResetAndBaitTrap(world, pos, trapBlock, player, bait);
+            float beforeRepeat = HuntingXp(player);
+            trap.ConsumeOnePortion(marked!);
+            await World.Ticks(4);
+            if (!HuntXp.TrapHasCaughtCreature(trap))
+            {
+                Assert.Equal(0f, HuntingXp(player) - beforeRepeat, precision: 3);
+                Assert.True(marked!.Alive, "A failed recatch should leave the marked animal alive.");
+                continue;
+            }
+
+            recaught = true;
+            Assert.Equal(0f, HuntingXp(player) - beforeRepeat, precision: 3);
+        }
+
+        Assert.True(recaught, "The marked animal should be catchable a second time without paying again.");
+    }
+
+    BlockEntityAnimalTrap PlaceTrap(IWorldAccessor world, BlockPos pos, Block trapBlock)
+    {
+        EnsureFloor(world, pos);
+        world.BlockAccessor.SetBlock(0, pos);
+        world.BlockAccessor.SetBlock(trapBlock.BlockId, pos);
+        trapBlock.OnBlockPlaced(world, pos);
+        BlockEntityAnimalTrap? trap = world.BlockAccessor.GetBlockEntity(pos) as BlockEntityAnimalTrap;
+        Assert.NotNull(trap);
+        return trap!;
+    }
+
+    BlockEntityAnimalTrap ResetAndBaitTrap(
+        IWorldAccessor world,
+        BlockPos pos,
+        Block trapBlock,
+        IPlayer player,
+        Item bait)
+    {
+        BlockEntityAnimalTrap? existing = world.BlockAccessor.GetBlockEntity(pos) as BlockEntityAnimalTrap;
+        if (existing != null && existing.TrapState != EnumTrapState.Empty)
+        {
+            EmptyHotbar(player);
+            BlockSelection pickup = SelectionAt(pos);
+            existing.Interact(player, pickup);
+        }
+
+        ClearCreatureContainers(player);
+        BlockEntityAnimalTrap trap = PlaceTrap(world, pos, trapBlock);
+        HoldItem(player, bait, 4);
+        Assert.True(trap.Interact(player, SelectionAt(pos)), "Baiting an empty trap should succeed.");
+        Assert.Equal(EnumTrapState.Ready, trap.TrapState);
+        return trap;
+    }
+
+    Entity ReleaseCaughtAnimal(
+        IWorldAccessor world,
+        BlockPos trapPos,
+        Block trapBlock,
+        IPlayer player,
+        BlockEntityAnimalTrap trap)
+    {
+        EmptyHotbar(player);
+        Assert.True(trap.Interact(player, SelectionAt(trapPos)), "Picking up a trapped basket should succeed.");
+
+        ItemSlot? slot = FindCreatureSlot(player);
+        Assert.NotNull(slot);
+        BlockPos floorPos = player.Entity.Pos.AsBlockPos.AddCopy(-2, -1, 0);
+        EnsureFloor(world, floorPos.UpCopy());
+        world.BlockAccessor.SetBlock(0, floorPos.UpCopy());
+        world.BlockAccessor.SetBlock(0, floorPos.UpCopy(2));
+        HashSet<long> before = NearbyEntityIds(player.Entity.Pos.XYZ, 8f);
+        BlockSelection releaseSel = new()
+        {
+            Position = floorPos,
+            Face = BlockFacing.UP,
+            HitPosition = new Vec3d(0.5, 1.0, 0.5)
+        };
+        Assert.True(
+            BlockBehaviorCreatureContainer.ReleaseCreature(slot!, releaseSel, player.Entity),
+            "Releasing the caught animal should succeed.");
+        slot!.MarkDirty();
+
+        Entity? released = null;
+        foreach (Entity entity in world.GetEntitiesAround(player.Entity.Pos.XYZ, 8f, 8f, e => e.Alive))
+        {
+            if (!before.Contains(entity.EntityId) && entity is not EntityPlayer)
+            {
+                released = entity;
+                break;
+            }
+        }
+
+        Assert.NotNull(released);
+        _ = trapBlock;
+        return released!;
+    }
+
+    static Block RequireTrapBlock(IWorldAccessor world)
+    {
+        Block? block = world.GetBlock(new AssetLocation("game:baskettrap-reed"))
+            ?? world.GetBlock(new AssetLocation("game:baskettrap-papyrus"));
+        Assert.NotNull(block);
+        return block!;
+    }
+
+    static Item RequireCarrot(IWorldAccessor world)
+    {
+        Item? item = world.GetItem(new AssetLocation("game:vegetable-carrot"));
+        Assert.NotNull(item);
+        return item!;
+    }
+
+    static void HoldItem(IPlayer player, Item item, int count)
+    {
+        ItemSlot slot = player.InventoryManager.ActiveHotbarSlot;
+        slot.Itemstack = new ItemStack(item, count);
+        slot.MarkDirty();
+    }
+
+    static void EmptyHotbar(IPlayer player)
+    {
+        ItemSlot slot = player.InventoryManager.ActiveHotbarSlot;
+        slot.Itemstack = null;
+        slot.MarkDirty();
+    }
+
+    static void ClearCreatureContainers(IPlayer player)
+    {
+        foreach (IInventory inventory in PlayerCarryInventories(player))
+        {
+            for (int i = 0; i < inventory.Count; i++)
+            {
+                ItemSlot? slot = inventory[i];
+                ItemStack? stack = slot?.Itemstack;
+                if (slot != null
+                    && stack?.Collectible?.GetCollectibleBehavior<BlockBehaviorCreatureContainer>(true) != null)
+                {
+                    slot.Itemstack = null;
+                    slot.MarkDirty();
+                }
+            }
+        }
+    }
+
+    static ItemSlot? FindCreatureSlot(IPlayer player)
+    {
+        foreach (IInventory inventory in PlayerCarryInventories(player))
+        {
+            for (int i = 0; i < inventory.Count; i++)
+            {
+                ItemStack? stack = inventory[i]?.Itemstack;
+                BlockBehaviorCreatureContainer? container =
+                    stack?.Collectible?.GetCollectibleBehavior<BlockBehaviorCreatureContainer>(true);
+                if (container != null && container.HasAnimal(stack!))
+                {
+                    return inventory[i];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    static IEnumerable<IInventory> PlayerCarryInventories(IPlayer player)
+    {
+        yield return player.InventoryManager.GetHotbarInventory();
+        IInventory? backpack = player.InventoryManager.GetOwnInventory(GlobalConstants.backpackInvClassName);
+        if (backpack != null)
+        {
+            yield return backpack;
+        }
+
+        IInventory? mouse = player.InventoryManager.GetOwnInventory(GlobalConstants.mousecursorInvClassName);
+        if (mouse != null)
+        {
+            yield return mouse;
+        }
+    }
+
+    HashSet<long> NearbyEntityIds(Vec3d origin, float range)
+    {
+        HashSet<long> ids = [];
+        foreach (Entity entity in World.Api.World.GetEntitiesAround(origin, range, range, _ => true))
+        {
+            ids.Add(entity.EntityId);
+        }
+
+        return ids;
+    }
+
+    static void EnsureFloor(IWorldAccessor world, BlockPos pos)
+    {
+        Block? dirt = world.GetBlock(new AssetLocation("game:soil-low-none"))
+            ?? world.GetBlock(new AssetLocation("game:dirt"));
+        if (dirt != null)
+        {
+            world.BlockAccessor.SetBlock(dirt.BlockId, pos.DownCopy());
+        }
+    }
+
+    static BlockSelection SelectionAt(BlockPos pos) =>
+        new()
+        {
+            Position = pos,
+            Face = BlockFacing.UP,
+            HitPosition = new Vec3d(0.5, 0.5, 0.5)
+        };
 
     [AtlasScenario(TimeoutMs = 180_000)]
     [Trait("Layer", "Xp")]

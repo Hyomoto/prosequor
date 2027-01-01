@@ -213,7 +213,19 @@ public static class CraftMutateOutputStation
     /// Pipeline quantity fold seeded with <paramref name="recipeBase"/> (count, not multiplier).
     /// Returns <paramref name="recipeBase"/> when the pipeline is unavailable.
     /// </summary>
-    public static float ResolveQuantity(IPlayer player, ItemStack? output, int recipeBase)
+    public static float ResolveQuantity(IPlayer player, ItemStack? output, int recipeBase) =>
+        ResolveQuantity(player, output, recipeBase, inputs: null);
+
+    /// <summary>
+    /// Quantity fold that also stamps craft-grid ingredient codes on the fact.
+    /// Public <see cref="ResolveQuantity(IPlayer, ItemStack?, int)"/> stays input-free
+    /// so callers that only know the output still match <c>!input:</c> exclusions.
+    /// </summary>
+    internal static float ResolveQuantity(
+        IPlayer player,
+        ItemStack? output,
+        int recipeBase,
+        IEnumerable<string>? inputs)
     {
         if (recipeBase <= 0)
         {
@@ -241,6 +253,7 @@ public static class CraftMutateOutputStation
             player,
             VerbIds.MutateOutput.Value,
             target: EventFactBuilder.CodeOf(output),
+            inputs: inputs,
             held: CallerIdentities.Grid,
             includeLastCraft: false);
 
@@ -335,7 +348,7 @@ public static class CraftMutateOutputStation
             return;
         }
 
-        float qty = ResolveQuantity(player, crafted, recipeBase);
+        float qty = ResolveQuantity(player, crafted, recipeBase, CodesOf(inputSlots));
         if (Math.Abs(qty - recipeBase) < 0.0001f)
         {
             return;
@@ -745,7 +758,13 @@ public static class CraftMutateOutputStation
             return;
         }
 
-        float qty = ResolveQuantity(player, template, recipeBase);
+        IEnumerable<string>? inputCodes = null;
+        if (CraftGridScope.TryGet(out IReadOnlyList<ItemStack> takeInputs))
+        {
+            inputCodes = EventFactBuilder.CodesOf(takeInputs);
+        }
+
+        float qty = ResolveQuantity(player, template, recipeBase, inputCodes);
         if (Math.Abs(qty - recipeBase) < 0.0001f)
         {
             ClearRecipeBase(sink.Itemstack);
@@ -818,10 +837,48 @@ public static class CraftMutateOutputStation
     }
 
     /// <summary>
-    /// After ingredient consume: run <c>refund</c> phase. Matching
-    /// <c>refund-ingredients</c> rules restock from the pre-consume snapshot.
+    /// After ingredient consume: run <c>refund</c> phase. Reads the take-scoped
+    /// <see cref="CraftGridScope"/> snapshot. Prefer the per-craft overload when a
+    /// single consume's ingredients and output were captured before the grid emptied.
     /// </summary>
     public static void TryRefundIngredients(IPlayer player, InventoryBase inventory)
+    {
+        if (!CraftGridScope.TryGet(out IReadOnlyList<ItemStack> before) || before.Count == 0)
+        {
+            return;
+        }
+
+        ItemStack? output = OutputOf(inventory);
+        if (output == null)
+        {
+            CraftGridScope.TryGetOutput(out output);
+        }
+
+        TryRefundIngredients(player, inventory, before, output);
+    }
+
+    /// <summary>
+    /// Refund from a per-craft ingredient snapshot. Output is read from the grid,
+    /// which may already be empty after an exact-ingredient consume.
+    /// </summary>
+    internal static void TryRefundIngredients(
+        IPlayer player,
+        InventoryBase inventory,
+        IReadOnlyList<ItemStack> before) =>
+        TryRefundIngredients(player, inventory, before, OutputOf(inventory));
+
+    /// <summary>
+    /// After ingredient consume: run <c>refund</c> phase. Matching
+    /// <c>refund-ingredients</c> rules restock from <paramref name="before"/>, the grid
+    /// ingredients captured immediately before this single craft consumed them.
+    /// <paramref name="output"/> is the crafted stack captured before consumption so
+    /// the <c>block</c> token is present even when the grid is emptied.
+    /// </summary>
+    internal static void TryRefundIngredients(
+        IPlayer player,
+        InventoryBase inventory,
+        IReadOnlyList<ItemStack> before,
+        ItemStack? output)
     {
         if (player?.Entity == null || inventory == null || inventory.Count <= 1)
         {
@@ -846,16 +903,9 @@ public static class CraftMutateOutputStation
             return;
         }
 
-        if (!CraftGridScope.TryGet(out IReadOnlyList<ItemStack> before)
-            || before.Count == 0)
+        if (before == null || before.Count == 0)
         {
             return;
-        }
-
-        ItemStack? output = null;
-        if (inventory.Count > 0)
-        {
-            output = inventory[inventory.Count - 1]?.Itemstack;
         }
 
         List<string>? tokens = null;
@@ -1016,6 +1066,36 @@ public static class CraftMutateOutputStation
 
     public static HashSet<string> ClassifyTags(ItemStack? stack) =>
         ClassifyTags(stack?.Collectible?.Code?.Path);
+
+    static ItemStack? OutputOf(InventoryBase? inventory)
+    {
+        if (inventory == null || inventory.Count <= 0)
+        {
+            return null;
+        }
+
+        return inventory[inventory.Count - 1]?.Itemstack;
+    }
+
+    static IReadOnlyList<string>? CodesOf(ItemSlot[]? slots)
+    {
+        if (slots == null)
+        {
+            return null;
+        }
+
+        List<string> codes = new(slots.Length);
+        for (int i = 0; i < slots.Length; i++)
+        {
+            string? code = EventFactBuilder.CodeOf(slots[i]?.Itemstack);
+            if (!string.IsNullOrWhiteSpace(code))
+            {
+                codes.Add(code);
+            }
+        }
+
+        return codes;
+    }
 
     public static HashSet<string> ClassifyTags(string? path)
     {

@@ -6,7 +6,7 @@ using Vintagestory.GameContent;
 namespace Prosequor.Ability;
 
 /// <summary>
-/// Loose ground meal → chance-gated friendliness credited to vanilla
+/// Loose ground meal → friendliness credited to vanilla
 /// <c>EntityItem.byPlayerUid</c>. Both seek-and-eat tasks use this food source.
 /// </summary>
 [HarmonyPatch(typeof(LooseItemFoodSource), nameof(LooseItemFoodSource.ConsumeOnePortion))]

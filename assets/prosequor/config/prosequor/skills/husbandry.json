@@ -7,6 +7,14 @@
   ],
   "icon": "textures/icons/animal-husbandry-skill.svg",
   "xpRules": [
+    /*{
+      "id": "prosequor:acclimate-animal",
+      "rate": 0.01,
+      "when": {
+        "activity": "prosequor:effort",
+        "tags": ["acclimating"]
+      }
+    },*/
     {
       "id": "prosequor:feed-animal",
       "amount": 0.25,
@@ -188,7 +196,7 @@
         "descriptionLang": "unlockdesc-husbandry-feedhand",
         "descriptionParams": [
           { "sum": [ "0.value" ] },
-          { "sum": [ "1.value" ], "format": "fractionPercent" }
+          { "sum": [ "1.value" ] }
         ],
         "tiers": [
           {
@@ -203,9 +211,9 @@
               {
                 "hook": "prosequor:entity-interaction",
                 "verb": "prosequor:trough-eaten",
-                "phase": "chance",
+                "phase": "quantity",
                 "action": "prosequor:number",
-                "params": { "op": "add", "value": 0.05 }
+                "params": { "op": "set", "value": 2 }
               }
             ]
           },
@@ -213,7 +221,7 @@
             "minSkillLevel": 30,
             "effects": [
               { "replicate": 0, "params": { "value": 3 } },
-              { "replicate": 1, "params": { "value": 0.05 } }
+              { "replicate": 1, "params": { "value": 2 } }
             ]
           }
         ],
@@ -224,7 +232,7 @@
         "nameLang": "unlock-husbandry-sticky-fingers",
         "icon": "textures/icons/husbandry/sticky-fingers.svg",
         "cost": 1,
-        "minSkillLevel": 10,
+        "minSkillLevel": 30,
         "layout": { "layerOffset": 0 },
         "descriptionLang": "unlockdesc-husbandry-sticky-fingers",
         "descriptionParams": [
@@ -407,7 +415,7 @@
         "nameLang": "unlock-husbandry-calming-presence",
         "icon": "textures/icons/husbandry/calming-presence.svg",
         "cost": 1,
-        "minSkillLevel": 20,
+        "minSkillLevel": 30,
         "descriptionLang": "unlockdesc-husbandry-calming-presence",
         "tiers": [
           {
@@ -439,7 +447,7 @@
         "nameLang": "unlock-husbandry-hen-friend",
         "icon": "textures/icons/husbandry/hen-friend.svg",
         "cost": 1,
-        "minSkillLevel": 20,
+        "minSkillLevel": 30,
         "descriptionLang": "unlockdesc-husbandry-hen-friend",
         "tiers": [
           {
@@ -471,7 +479,7 @@
         "nameLang": "unlock-husbandry-warm-hands",
         "icon": "textures/icons/husbandry/warm-hands.svg",
         "cost": 1,
-        "minSkillLevel": 20,
+        "minSkillLevel": 30,
         "descriptionLang": "unlockdesc-husbandry-warm-hands",
         "descriptionParams": [
           { "sum": [ "0.value" ], "format": "percent" }

@@ -155,12 +155,37 @@ public abstract class TagCriterion
     {
         foreach (TagCriterion criterion in criteria)
         {
-            if (criterion is RoleCollectionCriterion roleCollection)
-            {
-                roleCollection.Bind(collections);
-            }
+            BindOne(criterion, collections);
         }
     }
+
+    static void BindOne(TagCriterion criterion, CollectionIndex collections)
+    {
+        if (criterion is RoleCollectionCriterion roleCollection)
+        {
+            roleCollection.Bind(collections);
+            return;
+        }
+
+        if (criterion is NegatedCriterion negated)
+        {
+            BindOne(negated.Inner, collections);
+        }
+    }
+}
+
+/// <summary>
+/// <c>!</c> before a role tag or collection: matches when the inner criterion does not.
+/// Same XP specificity as bare <c>!token</c>.
+/// </summary>
+public sealed class NegatedCriterion : TagCriterion
+{
+    public required TagCriterion Inner { get; init; }
+
+    public override int SpecificityScore => 100;
+
+    public override bool Matches(AbilityAction? fact, CollectionIndex? collections) =>
+        fact != null && !Inner.Matches(fact, collections);
 }
 
 public sealed class TokenCriterion : TagCriterion
@@ -351,11 +376,27 @@ public static class TagCriterionParser
         if (trimmed.StartsWith('!'))
         {
             string denied = trimmed[1..].Trim();
-            if (denied.Length == 0
-                || denied.Contains(':')
-                || denied.Contains('<')
-                || denied.Contains('*')
-                || denied.Contains(' '))
+            if (denied.Length == 0)
+            {
+                error = "empty tag denial.";
+                return false;
+            }
+
+            // !input:<frame-blocks>, !target:game:foo, !<crop> — negate the parsed criterion.
+            // Bare !token stays AbsentTokenCriterion.
+            if (denied.Contains(':') || denied.Contains('<'))
+            {
+                if (!TryParse(denied, collections, out TagCriterion? inner, out error) || inner == null)
+                {
+                    return false;
+                }
+
+                criterion = new NegatedCriterion { Inner = inner };
+                error = "";
+                return true;
+            }
+
+            if (denied.Contains('*') || denied.Contains(' '))
             {
                 error = "token denial is a bare token ('!is-wild').";
                 return false;

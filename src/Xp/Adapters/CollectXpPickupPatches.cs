@@ -8,10 +8,10 @@ using Vintagestory.Common;
 namespace Prosequor.Xp.Adapters;
 
 /// <summary>
-/// Universal pickup gate for collect-XP. Most game gives go through
-/// <see cref="PlayerInventoryManager.TryGiveItemstack"/> (henbox, block pickups);
-/// fishing-style paths use <see cref="EntityPlayer.TryGiveItemStack"/>.
-/// Only the moved quantity is enqueued; leftover stamped units keep the stamp.
+/// Universal pickup gate for collect-XP. Game gives go through
+/// <see cref="PlayerInventoryManager.TryGiveItemstack"/> (henbox, block pickups,
+/// and <see cref="EntityPlayer.TryGiveItemStack"/> which forwards here).
+/// The stamp is cleared before the transfer and restored on leftover units.
 /// </summary>
 public static class CollectXpPickupPatches
 {
@@ -45,6 +45,7 @@ public static class CollectXpPickupPatches
             return null;
         }
 
+        CollectXpStamp.Clear(itemstack);
         return new Capture
         {
             HadStamp = true,
@@ -58,23 +59,22 @@ public static class CollectXpPickupPatches
     {
         if (state is not { HadStamp: true }
             || string.IsNullOrWhiteSpace(state.Code)
-            || string.IsNullOrWhiteSpace(state.PlayerUid)
-            || !success)
+            || string.IsNullOrWhiteSpace(state.PlayerUid))
         {
             return;
         }
 
         int after = itemstack == null ? 0 : Math.Max(0, itemstack.StackSize);
-        int moved = state.BeforeQty - after;
-        if (moved <= 0)
+        int moved = success ? state.BeforeQty - after : 0;
+        if (!success || moved <= 0)
         {
+            CollectXpStamp.Set(itemstack);
             return;
         }
 
-        // Leftover units keep the stamp; fully consumed source is gone.
-        if (after <= 0 && itemstack != null)
+        if (after > 0)
         {
-            CollectXpStamp.Clear(itemstack);
+            CollectXpStamp.Set(itemstack);
         }
 
         ProsequorModSystem.For(api)?.ActivityWatch?.CollectXp
@@ -99,21 +99,5 @@ public static class CollectXpPickupPatches
             bool __result,
             Capture? __state) =>
             Finish(__instance?.player?.Entity?.World?.Api, itemstack, __result, __state);
-    }
-
-    [HarmonyPatch(typeof(EntityPlayer), nameof(EntityPlayer.TryGiveItemStack))]
-    public static class EntityPlayerTryGiveItemStackCollectXpPatch
-    {
-        [HarmonyPrefix]
-        public static void Prefix(EntityPlayer __instance, ItemStack itemstack, ref Capture? __state) =>
-            __state = CaptureIfStamped(__instance?.Player, itemstack);
-
-        [HarmonyPostfix]
-        public static void Postfix(
-            EntityPlayer __instance,
-            ItemStack itemstack,
-            bool __result,
-            Capture? __state) =>
-            Finish(__instance?.World?.Api, itemstack, __result, __state);
     }
 }

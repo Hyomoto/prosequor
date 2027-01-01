@@ -367,11 +367,14 @@ Omit tags = no filter. Ability and XP share the same tags language.
 | `damage:frost`       | Damage kind present                                              | on-damage                                      |
 | bare token           | Event token on the fact                                          | `interacting`, `block-broken`, `crafted`       |
 | `!token`             | Event token is absent                                            | `!is-wild`, `!cleaver-certain`                 |
+| `!role:…`            | Role tag or collection does not match                            | `!input:<frame-blocks>`, `!target:game:foo`    |
+| `!<collection>`      | Same as `!target:<collection>`                                   | `!<crop>`                                      |
 
 
 Known roles: `caller` (`held` is a legacy alias), `target`, `drop`, `last-craft`, `ground`, `mount`, `op`, `damage`, `input`.
 
 - `input` matches if any craft-grid ingredient matches.
+- `!` before a role tag or collection matches when that criterion does not. A fact with no inputs therefore matches `!input:…`.
 - `drop` is present only during mutate-drops per-stack `quantity` / `stack`.
 - Collections are not allowed on `op` / `damage`.
 - Wildcards belong in `collections.json` `includes`, not in `when.tags`.
@@ -407,6 +410,7 @@ Known roles: `caller` (`held` is a legacy alias), `target`, `drop`, `last-craft`
 | `@trough`      | Trough feed                      |
 | `@crop`        | Crop pilfer feed                 |
 | `@loose`       | Loose-item feed                  |
+| `@handfed`     | Hand feed (player-initiated)     |
 
 
 
@@ -425,6 +429,7 @@ Known roles: `caller` (`held` is a legacy alias), `target`, `drop`, `last-craft`
 | `moving`                              | In motion                              |
 | `sprinting` / `swimming` / `sneaking` | Locomotion                             |
 | `temporal-drain`                      | Temporal stability drain               |
+| `acclimating`                         | Near an unspooked husbandry animal     |
 
 
 Custom bare tokens (no `:`) are allowed on effort facts.
@@ -451,7 +456,7 @@ Custom bare tokens (no `:`) are allowed on effort facts.
 | `quenched`                                | Quench stats were applied. The target is the item                                                                        |
 | `tempered`                                | Temper stats were applied. The target is the item                                                                        |
 | `saddle-break` / `saddle-tame`            | Riding progress                                                                                                          |
-| `fed-animal`                              | Animal ate (legacy alias `trough-eaten`)                                                                                 |
+| `fed-animal`                              | Animal ate, or was hand-fed (caller `@handfed`) (legacy alias `trough-eaten`)                                            |
 | `milked`                                  | Successful milking                                                                                                       |
 | `friendly`                                | Friendliness score > 5 at emit                                                                                           |
 | `aged-up`                                 | Juvenile became adult                                                                                                    |
@@ -589,7 +594,7 @@ Durability: `caller` = damaged collectible; `target` = broken block when known. 
 | `recipe-available` | `default`        | bool     |
 
 
-Fact `target` = output code. `refund` runs after ingredient consume; gate with `input:<collection>`. When the output is a block, the refund fact also carries token `block`.
+Fact `target` = output code. Craft-grid `quantity` facts also carry ingredient codes on `input`. Barrel `mutate-process` `quantity` facts carry the sealed inventory codes on `input`. A quantity fact with no inputs still matches `!input:…`. `refund` runs after ingredient consume; gate with `input:<collection>`. When the output is a block, the refund fact also carries token `block`.
 
 `mutate-output` / `output` is registered with no shipped actions.
 
@@ -622,6 +627,7 @@ Fact `target` = animal / mount / boat code.
 |                | `multiplier`      | number   |
 | `animal-pet`   | `default`         | bool     |
 | `trough-eaten` | `chance`          | number   |
+|                | `quantity`        | number   |
 | `mutate-drops` | `quantity`        | number   |
 |                | `stack`           | stack    |
 |                | `stacks`          | stacks   |
@@ -629,7 +635,7 @@ Fact `target` = animal / mount / boat code.
 
 `mounted`: filter with `mount:<raft>` / `sailboat`; boats also use `ground` water and tokens `moving` / `helmsman`. Entity `mutate-drops` / `stack` supports `chance` and `upgrade-hide-size`.
 
-`animal-flee` `chance`: ordinary alert threat reduction fraction (seed 0, base 1). `animal-flee` / `animal-brood` `multiplier`: friendliness calm percent (seed 100 = ×1) on ordinary alert threat. `animal-melee` / `animal-milk` `multiplier` still scale melee fear-reduction and milking aggro.
+`animal-flee` `chance`: ordinary alert threat reduction fraction (seed 0, base 1). On animals outside the alert meter, `animal-flee` `chance` and `multiplier` also scale vanilla flee range. `animal-flee` / `animal-brood` `multiplier`: friendliness calm percent (seed 100 = ×1) on ordinary alert threat. `animal-brood` `multiplier` applies only to animals with an egg-laying task. `animal-melee` `multiplier` scales melee fear-reduction and unprovoked seek range. `animal-milk` `multiplier` scales milking aggro. `trough-eaten` `quantity`: friendliness points per trough meal (seed 1).
 
 ### `prosequor:player-interaction`
 
@@ -714,7 +720,7 @@ Skill-scaled operand: `min(cap, base + perSkillLevel × skillLevel)`. Same units
 
 NumberSpec params.
 
-Surfaces include: mutate-drops/`quantity` (block, item, entity); mutate-process/`quantity`; mutate-output/`quantity`; reinforce/`strength`; heat-structure-damage/`skip`; tend/`health` and `application-rate`; revive/`health` and `duration`; bleed-out/`rate`; interaction-speed/`default` (block + item); mounted number phases (not `can-ride`); repair/`add-durability`; clay-form phases; anvil phases; fertilize/`default`; plant/seek `default` and plant/`growth`; field-work/`size`; scythe-multibreak/`quantity`; trough-fill/`quantity`; spawn-bees/`default`; harvest-skep|bloomery/`right-click-harvest-break-chance`; animal `chance`/`multiplier`; trough-eaten/`chance`; apply-quality number phases; durability `amount`; voxel-copy|refill/`default`; progress skill-xp/`amount` and skill-bucket/`cap`; player sprint|swim|sneak and temporal rates.
+Surfaces include: mutate-drops/`quantity` (block, item, entity); mutate-process/`quantity`; mutate-output/`quantity`; reinforce/`strength`; heat-structure-damage/`skip`; tend/`health` and `application-rate`; revive/`health` and `duration`; bleed-out/`rate`; interaction-speed/`default` (block + item); mounted number phases (not `can-ride`); repair/`add-durability`; clay-form phases; anvil phases; fertilize/`default`; plant/seek `default` and plant/`growth`; field-work/`size`; scythe-multibreak/`quantity`; trough-fill/`quantity`; spawn-bees/`default`; harvest-skep|bloomery/`right-click-harvest-break-chance`; animal `chance`/`multiplier`; trough-eaten/`chance` and trough-eaten/`quantity`; apply-quality number phases; durability `amount`; voxel-copy|refill/`default`; progress skill-xp/`amount` and skill-bucket/`cap`; player sprint|swim|sneak and temporal rates.
 
 #### `prosequor:adjust-plant-climate-value`
 
@@ -1015,7 +1021,7 @@ Path: `collections.json` or `collections/*.json` (JSON array).
 | `unions`    | Other collection ids copied into this key (multi-pass, after excludes) |
 
 
-Pool ids share the same key space. Authored rows and pool ids are the membership for code-pattern collections. After patterns expand, classifiers still add to declared ids: `soil`, `dirt`, `wood`, `leaves`, `natural-stone`, `rock`, `crafted-stone`, `crop`, `mature-crop`, `immature-crop`, `small-fish`, `medium-fish`, `large-fish`, `metal-crafts`, `mold`, `clay-formed`, `smithing-formed`, `kiln` (`pit-kiln`, `beehive-kiln`), and `huntable-animal`. `soil` and `dirt` also receive soil-material and diggable terrain blocks, excluding peat, sand, and gravel. `wood` is wood-material blocks and fellable wood. `leaves` is leaf-material blocks. `natural-stone` is loose stone items (path `stone-*`) and stone-material blocks that drop those items or are prospectable rock. `rock` is the full-block subset of `natural-stone` (not loose surface stones or boulders). `crafted-stone` is every other stone-material block; `daub-block` is excluded. `stone` is the union of `natural-stone` and `crafted-stone`. `crop` is any block with crop properties or a `BlockCrop` type. `mature-crop` is those at stage greater than or equal to growth stages; `immature-crop` is the other crop blocks, including ones whose stage cannot be read. `small-fish`, `medium-fish`, and `large-fish` are fish items by fillet quantity (up to 2, up to 5, above 5). `metal-crafts` is `tool` and `weapon` members whose code contains a survival metal id. `mold` is blocks of type `BlockToolMold` or `BlockIngotMold`, and blocks whose entity class is `ToolMold` or `IngotMold`. `huntable-animal` is loaded entities whose harvest drops are in `meat` or `fat` (weight above zero). Its include patterns, and the include patterns of its exclude collections, are also matched against entity codes, because the shared expander only walks blocks and items. `excludes` run after those adds. `unions` run after excludes, and again after `clay-formed` / `smithing-formed` recipe output is copied in.
+Pool ids share the same key space. Authored rows and pool ids are the membership for code-pattern collections. After patterns expand, classifiers still add to declared ids: `soil`, `dirt`, `wood`, `leaves`, `natural-stone`, `rock`, `crafted-stone`, `crop`, `mature-crop`, `immature-crop`, `small-fish`, `medium-fish`, `large-fish`, `metal-crafts`, `mold`, `clay-formed`, `smithing-formed`, `kiln` (`pit-kiln`, `beehive-kiln`), `harvested-produce`, `felled-drops`, and `huntable-animal`. `harvested-produce` also receives the harvest drops declared by berry bushes (`FruitingBush` and `Harvestable` behaviors) and fruit trees, excluding members of `berry-bush` and `fruit-tree`. `felled-drops` is the declared drops of fellable wood, excluding dropped blocks that are themselves fellable wood. `soil` and `dirt` also receive soil-material and diggable terrain blocks, excluding peat, sand, and gravel. `wood` is wood-material blocks and fellable wood. `leaves` is leaf-material blocks. `natural-stone` is loose stone items (path `stone-*`) and stone-material blocks that drop those items or are prospectable rock. `rock` is the full-block subset of `natural-stone` (not loose surface stones or boulders). `crafted-stone` is every other stone-material block; `daub-block` is excluded. `stone` is the union of `natural-stone` and `crafted-stone`. `crop` is any block with crop properties or a `BlockCrop` type. `mature-crop` is those at stage greater than or equal to growth stages; `immature-crop` is the other crop blocks, including ones whose stage cannot be read. `small-fish`, `medium-fish`, and `large-fish` are fish items by fillet quantity (up to 2, up to 5, above 5). `metal-crafts` is `tool` and `weapon` members whose code contains a survival metal id. `mold` is blocks of type `BlockToolMold` or `BlockIngotMold`, and blocks whose entity class is `ToolMold` or `IngotMold`. `huntable-animal` is loaded entities whose harvest drops are in `meat` or `fat` (weight above zero). Its include patterns, and the include patterns of its exclude collections, are also matched against entity codes, because the shared expander only walks blocks and items. `excludes` run after those adds. `unions` run after excludes, and again after `clay-formed` / `smithing-formed` recipe output is copied in.
 
 ---
 

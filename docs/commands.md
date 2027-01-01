@@ -16,6 +16,8 @@ Server console / in-game chat. Requires `controlserver`. Online players only (na
 | `/prosequor emptybuckets [player]` | optional player | Zero XP saturation buckets and pending accrued XP only |
 | `/prosequor setfriendliness <value> [entityId]` | looked-at entity or id | Replace friendliness score (admin Set; sentinel contributor) |
 | `/prosequor addfriendliness [amount] [entityId]` | looked-at entity or id | Earn friendliness via the real gain path (your UID, cooldown stamp, favorite roll). Default amount 1; skips the wait so you can fire it again |
+| `/prosequor feedstatus [entityId]` | looked-at entity or id | Show the player-feed timer (`canFeed`, `readyAt` relative hours), whether vanilla would eat now, and current `hunger.saturation` |
+| `/prosequor handfeed [cooldownHours] [entityId]` | looked-at entity or id | Hand-feed with the held stack via the real feed path: when the timer is ready, sets it to now + `cooldownHours` (default 24 game hours), adds 1 vanilla portion if vanilla would eat, and emits `fed-animal` with caller `@handfed` crediting you. Does not consume the stack. Reports `NotReady` / `FedTimerOnly` / `FedWithPortion` |
 | `/prosequor pedigree` | held item, else looked-at entity/block | Dump maker / contributors (player names). Occupied hand inspects that stack; empty hand interrogates the target. `none` if no pedigree, `invalid` if nothing to inspect |
 
 Skill arguments accept the skill id or the caller’s localized display name. Attribute ids are the five stable ids above (case-insensitive).

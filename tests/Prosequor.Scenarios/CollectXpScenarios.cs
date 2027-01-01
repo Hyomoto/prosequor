@@ -6,6 +6,9 @@ using Prosequor.Player;
 using Prosequor.Xp;
 using Prosequor.Xp.Activity;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
+using Vintagestory.API.MathTools;
+using Vintagestory.GameContent;
 using Xunit;
 
 namespace Prosequor.Scenarios;
@@ -110,6 +113,56 @@ public class CollectXpScenarios : AtlasScenarioBase
 
         string? code = EventFactBuilder.CodeOf(a) ?? "game:egg-chicken-raw";
         Assert.True(buffer.Peek(player.PlayerUID, code) >= 3, "Same-code pickups should merge.");
+    }
+
+    [AtlasScenario]
+    [Trait("Layer", "Xp")]
+    [Trait("Kind", "CollectXp")]
+    public async Task DroppedEgg_Should_EnqueueOnceOnPickup()
+    {
+        ITestPlayer joined = await World.JoinPlayer("CollectXpDrop");
+        IPlayer player = joined.Player;
+        _ = RequireBehavior(player);
+        player.WorldData.CurrentGameMode = EnumGameMode.Survival;
+
+        ItemStack egg = NewRawEggStack(1);
+        CollectXpStamp.Set(egg);
+        CollectXpBuffer buffer = RequireBuffer();
+        buffer.Discard(player.PlayerUID);
+        string eggCode = EventFactBuilder.CodeOf(egg) ?? "game:egg-chicken-raw";
+
+        World.Api.World.SpawnItemEntity(egg, player.Entity.Pos.XYZ.Add(0.4, 0.1, 0));
+        await World.Ticks(1);
+
+        EntityItem? dropped = FindStampedEgg(player);
+        if (dropped != null)
+        {
+            EntityBehaviorCollectEntities? collect = player.Entity.GetBehavior<EntityBehaviorCollectEntities>();
+            Assert.NotNull(collect);
+            Assert.True(collect!.OnFoundCollectible(dropped), "Collecting the dropped egg should succeed.");
+            Assert.False(dropped.Alive, "A fully collected egg entity should despawn.");
+        }
+
+        Assert.Equal(1, buffer.Peek(player.PlayerUID, eggCode));
+        await World.Ticks(3);
+        Assert.Equal(1, buffer.Peek(player.PlayerUID, eggCode));
+    }
+
+    EntityItem? FindStampedEgg(IPlayer player)
+    {
+        foreach (Entity entity in World.Api.World.GetEntitiesAround(
+                     player.Entity.Pos.XYZ,
+                     4f,
+                     4f,
+                     e => e is EntityItem))
+        {
+            if (entity is EntityItem item && CollectXpStamp.Has(item.Itemstack))
+            {
+                return item;
+            }
+        }
+
+        return null;
     }
 
     static float TotalSkillXp(EntityBehaviorProgress progress)
