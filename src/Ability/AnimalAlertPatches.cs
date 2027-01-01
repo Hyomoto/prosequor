@@ -122,6 +122,63 @@ public static class AnimalAlertFleeHurtPatch
     }
 }
 
+/// <summary>
+/// Meter animals do not run ungated player seek or melee. Emotion-gated fight-back
+/// (aggressiveondamage) still uses vanilla, and only after the meter can sense the player.
+/// </summary>
+[HarmonyPatch]
+public static class AnimalAlertUngatedHuntPatch
+{
+    static readonly FieldInfo? TargetField =
+        AccessTools.Field(typeof(AiTaskBaseTargetable), "targetEntity");
+    static readonly FieldInfo? WhenInEmotionField =
+        AccessTools.Field(typeof(AiTaskBase), "WhenInEmotionStates");
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(AiTaskSeekEntity), nameof(AiTaskSeekEntity.ShouldExecute))]
+    public static void SeekPostfix(AiTaskSeekEntity __instance, ref bool __result) =>
+        SuppressUngatedPlayerHunt(__instance, ref __result);
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(AiTaskMeleeAttack), nameof(AiTaskMeleeAttack.ShouldExecute))]
+    public static void MeleePostfix(AiTaskMeleeAttack __instance, ref bool __result) =>
+        SuppressUngatedPlayerHunt(__instance, ref __result);
+
+    static void SuppressUngatedPlayerHunt(AiTaskBaseTargetable task, ref bool result)
+    {
+        if (!result || task?.entity == null)
+        {
+            return;
+        }
+
+        if (!AnimalAlertService.TryGet(task.entity, out AnimalAlertState state)
+            || !state.SensesPlayers)
+        {
+            return;
+        }
+
+        if (WhenInEmotionField?.GetValue(task) is string[] emotions && emotions.Length > 0)
+        {
+            return;
+        }
+
+        if (!AnimalAlertService.TaskCanTargetPlayer(task))
+        {
+            return;
+        }
+
+        Entity? target = TargetField?.GetValue(task) as Entity ?? task.targetEntity;
+        if (target is not EntityPlayer)
+        {
+            return;
+        }
+
+        result = false;
+        TargetField?.SetValue(task, null);
+        task.targetEntity = null;
+    }
+}
+
 [HarmonyPatch(typeof(AiTaskSeekEntity), nameof(AiTaskSeekEntity.ShouldExecute))]
 public static class AnimalAlertSeekShouldExecutePatch
 {
@@ -145,10 +202,11 @@ public static class AnimalAlertSeekShouldExecutePatch
             return true;
         }
 
-        // Emotion-gated seek (e.g. rooster aggressiveondamage) only when in that emotion.
-        if (WhenInEmotionField.GetValue(__instance) is string[] emotions
-            && emotions.Length > 0
-            && IsInEmotionStatesMethod?.Invoke(__instance, [emotions]) is not true)
+        // Only emotion-gated aggression is forced. Ungated generation-capped charges
+        // stay off so a panicked sheep or pig flees instead of seeking the player.
+        if (WhenInEmotionField.GetValue(__instance) is not string[] emotions
+            || emotions.Length == 0
+            || IsInEmotionStatesMethod?.Invoke(__instance, [emotions]) is not true)
         {
             return true;
         }
@@ -195,9 +253,9 @@ public static class AnimalAlertMeleeShouldExecutePatch
             return true;
         }
 
-        if (WhenInEmotionField.GetValue(__instance) is string[] emotions
-            && emotions.Length > 0
-            && IsInEmotionStatesMethod?.Invoke(__instance, [emotions]) is not true)
+        if (WhenInEmotionField.GetValue(__instance) is not string[] emotions
+            || emotions.Length == 0
+            || IsInEmotionStatesMethod?.Invoke(__instance, [emotions]) is not true)
         {
             return true;
         }

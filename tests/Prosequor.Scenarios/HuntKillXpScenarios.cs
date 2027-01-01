@@ -347,10 +347,16 @@ public class HuntingProjectileScenarios : HuntKillXpFixture
     public async Task BowRelease_Should_ApplyFlightRecoveryAndFocusOnce()
     {
         IPlayer player = await JoinWithFocusShot("HuntBowLaunch");
+        await PlaceShooterInOpenAir(player);
         ItemSlot bow = Hold(player, RequireBow(World.Api.World));
         Item arrow = RequireArrow(World.Api.World, "game:arrow-flint");
         Give(player, arrow, hotbarIndex: 1, count: 1);
         EntityProjectile quick = Release<EntityProjectile>(player, bow, 1f);
+        double baselineSpeed = HorizontalSpeed(quick);
+        Assert.True(
+            baselineSpeed > 0.1,
+            $"Plain arrow launch speed should be readable in open air. speed={baselineSpeed:0.###} collided={quick.Collided}.");
+        Assert.False(quick.Collided, "Plain arrow should still be in flight when launch speed is measured.");
 
         // Fix the quality roll so the launch test is independent of crafting RNG.
         ItemStack quality = Give(player, arrow, hotbarIndex: 1, count: 1);
@@ -360,8 +366,27 @@ public class HuntingProjectileScenarios : HuntKillXpFixture
         // Nice Shot I reduces flint's 25% break chance by five points on both draws.
         Assert.Equal(0.80f, quick.DropOnImpactChance, 4);
         Assert.Equal(0.80f, focused.DropOnImpactChance, 4);
-        Assert.Equal(quick.Pos.Motion.Length() * 1.2, focused.Pos.Motion.Length(), 4);
+        Assert.False(focused.Collided, "Quality arrow should still be in flight when launch speed is measured.");
+        // Gravity is applied equally after spawn, so Fletcher is the horizontal launch scale.
+        Assert.Equal(baselineSpeed * 1.2, HorizontalSpeed(focused), 4);
         Assert.Equal(quick.Damage * 1.4f, focused.Damage, 4);
+    }
+
+    static double HorizontalSpeed(Entity entity)
+    {
+        Vec3d motion = entity.Pos.Motion;
+        return Math.Sqrt(motion.X * motion.X + motion.Z * motion.Z);
+    }
+
+    async Task PlaceShooterInOpenAir(IPlayer player)
+    {
+        // Default Atlas aim looks down into the floor, which zeros arrow motion on impact.
+        // Pitch 0 is horizontal; Atlas never fills the client's aim-random attributes.
+        player.Entity.TeleportToDouble(player.Entity.Pos.X, player.Entity.Pos.Y + 12, player.Entity.Pos.Z);
+        await World.Ticks(2);
+        player.Entity.Pos.Pitch = 0f;
+        player.Entity.WatchedAttributes.SetDouble("aimingRandPitch", 0);
+        player.Entity.WatchedAttributes.SetDouble("aimingRandYaw", 0);
     }
 
     [AtlasScenario(FreshWorld = true, TimeoutMs = 180_000)]

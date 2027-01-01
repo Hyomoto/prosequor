@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Prosequor.Ability.Hooks;
 using Prosequor.Player;
@@ -199,7 +198,8 @@ public static class HeartseekerStation
         }
 
         // Calm prey have no overlay values. Check meter eligibility before treating missing threat as zero.
-        if (!AnimalAlertService.TryGet(victim, out AnimalAlertState state)
+        if (victim.WatchedAttributes == null
+            || !AnimalAlertService.TryGet(victim, out AnimalAlertState state)
             || !state.SensesPlayers
             || victim.WatchedAttributes.GetInt(AnimalAlertService.AttrThreat, 0) >= threshold)
         {

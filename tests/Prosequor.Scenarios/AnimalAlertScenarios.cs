@@ -396,8 +396,17 @@ public class AnimalAlertScenarios : AtlasScenarioBase
         AnimalAlertService.SyncWatched(hare, state);
         Assert.Equal(10f, DamageAgainst(hare));
 
+        Entity sheep = World.SpawnEntity("game:sheep-bighorn-adult-male", joined.Position.AddCopy(3, 0, 0));
+        sheep.WatchedAttributes.SetInt("generation", 0);
+        EnsureTracked(sheep);
+        Assert.True(AnimalAlertService.TryGet(sheep, out AnimalAlertState sheepState) && sheepState.SensesPlayers);
+        Assert.False(AnimalAlertService.TryReadOverlay(sheep, out _, out _, out _, out _));
+        Assert.Equal(11.5f, DamageAgainst(sheep), precision: 4);
+
         Entity wolf = World.SpawnEntity("game:wolf-eurasian-adult-male", joined.Position.AddCopy(4, 0, 0));
         EnsureTracked(wolf);
+        Assert.True(AnimalAlertService.TryGet(wolf, out AnimalAlertState wolfState) && wolfState != null);
+        Assert.False(wolfState.SensesPlayers);
         Assert.Equal(10f, DamageAgainst(wolf));
     }
 
@@ -425,7 +434,6 @@ public class AnimalAlertScenarios : AtlasScenarioBase
 
         Assert.True(AnimalAlertService.TryGet(drifter, out AnimalAlertState? state) && state != null);
         Assert.False(state.SensesPlayers, "A drifter hunts the player and must not be metered.");
-        Assert.False(state.AcclimatesOnly, "A drifter hunt is not generation-capped.");
         Assert.Null(AnimalAlertService.FindThreatFlee(drifter));
         await World.Ticks(1);
     }
@@ -433,7 +441,7 @@ public class AnimalAlertScenarios : AtlasScenarioBase
     [AtlasScenario(FreshWorld = true)]
     [Trait("Layer", "Action")]
     [Trait("Kind", "AnimalAlert")]
-    public async Task AdultSheep_Should_AcclimateWithoutJoiningPreyMeter()
+    public async Task AdultSheep_Should_JoinPreyMeterAndAcclimate()
     {
         AnimalAlertService.ClearTrackingForTests();
 
@@ -448,9 +456,20 @@ public class AnimalAlertScenarios : AtlasScenarioBase
         EnsureTracked(sheep);
 
         Assert.True(AnimalAlertService.TryGet(sheep, out AnimalAlertState? state) && state != null);
-        Assert.False(state.SensesPlayers, "Adult sheep keep vanilla AI and stay off the prey meter.");
-        Assert.True(state.AcclimatesOnly, "Adult sheep should still be tracked for acclimation.");
-        Assert.Null(AnimalAlertService.FindThreatFlee(sheep));
+        Assert.True(state.SensesPlayers, "Adult sheep flee the player and should join the prey meter.");
+        Assert.NotNull(AnimalAlertService.FindThreatFlee(sheep));
+        Assert.True(player.Entity is EntityPlayer);
+        Assert.True(
+            AnimalAlertService.TryCanSensePlayer(sheep, (EntityPlayer)player.Entity, out bool sensed),
+            "Expected ungated flee task for CanSensePlayer probe.");
+        Assert.False(sensed, "Before panic, meter sheep must not sense the player.");
+
+        Entity pig = World.SpawnEntity("game:pig-eurasian-adult-male", joined.Position.AddCopy(3, 0, 0));
+        pig.WatchedAttributes.SetInt("generation", 0);
+        EnsureTracked(pig);
+        Assert.True(AnimalAlertService.TryGet(pig, out AnimalAlertState? pigState) && pigState != null);
+        Assert.True(pigState.SensesPlayers, "Adult pigs use the same generation-capped charge pattern as sheep.");
+        Assert.NotNull(AnimalAlertService.FindThreatFlee(pig));
 
         AnimalAlertService.TickEntity(sheep, AnimalAlertService.TickMs / 1000f);
         Assert.True(
